@@ -9,6 +9,24 @@ CourtStatus _statusFromString(String s) => switch (s) {
       _ => CourtStatus.open,
     };
 
+/// Si una cancha está abierta a los [nowMin] minutos del día, con apertura y
+/// cierre en minutos desde medianoche. null si no hay horario conocido.
+/// Apertura == cierre es 24 h; si el cierre es menor, cruza medianoche
+/// (ej. 18:00–02:00). Pura y sin Flutter: la usa también el isolate de
+/// background, que lee el horario del caché `courts_geo_cache`.
+bool? courtOpenAt(int? openMin, int? closeMin, int nowMin) {
+  if (openMin == null || closeMin == null) return null;
+  if (openMin == closeMin) return true;
+  if (closeMin > openMin) return nowMin >= openMin && nowMin < closeMin;
+  return nowMin >= openMin || nowMin < closeMin;
+}
+
+/// Minutos desde medianoche de ahora (hora del dispositivo).
+int nowMinutesOfDay([DateTime? now]) {
+  final n = now ?? DateTime.now();
+  return n.hour * 60 + n.minute;
+}
+
 /// Une las partes no vacías con " · ".
 ///
 /// Existe porque cada pantalla resolvía esta concatenación por su cuenta, y las
@@ -154,17 +172,22 @@ class Court {
 
   /// Computa si está abierta AHORA contra la hora del dispositivo. Maneja rangos
   /// que cruzan medianoche (ej. 18:00–02:00). null si no hay horario parseable.
-  bool? get isOpenNow {
-    if (is24h) return true;
-    final o = openTod, c = closeTod;
-    if (o == null || c == null) return null;
-    final now = TimeOfDay.now();
-    final nowMin = now.hour * 60 + now.minute;
-    final oMin = o.hour * 60 + o.minute;
-    final cMin = c.hour * 60 + c.minute;
-    if (cMin > oMin) return nowMin >= oMin && nowMin < cMin; // mismo día
-    return nowMin >= oMin || nowMin < cMin; // cruza medianoche
+  bool? get isOpenNow => courtOpenAt(openMinutes, closeMinutes, nowMinutesOfDay());
+
+  /// Apertura / cierre en minutos desde medianoche (null = sin horario).
+  int? get openMinutes {
+    final o = openTod;
+    return o == null ? null : o.hour * 60 + o.minute;
   }
+
+  int? get closeMinutes {
+    final c = closeTod;
+    return c == null ? null : c.hour * 60 + c.minute;
+  }
+
+  /// Cerrada AHORA según su horario. Una cancha sin horario cuenta como
+  /// abierta: no se le niega la detección por falta de datos.
+  bool get closedNow => isOpenNow == false;
 
   /// Estado efectivo: se computa del horario real (abierta/cerrada); si no hay
   /// horario parseable, cae al estado crudo de Notion. Todos los consumidores

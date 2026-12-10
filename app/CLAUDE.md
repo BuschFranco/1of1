@@ -362,6 +362,15 @@ tokens + endpoint).
   arrancar), `exitGrace` (6 min para cerrar), `minMatch` (13 min mínimo para contar),
   `multiplierCap`/`maxMultiplier` (multiplicador por duración), `pointsTimeCap` (3 h),
   `gpsJitterGrace` (tolerancia GPS). Cambiá números **acá** y no dupliques la lógica.
+- **Horario de las canchas:** en una cancha cerrada por horario NO se detecta la
+  llegada (no arranca la permanencia), ni con la app abierta (`nearOpen` en el
+  loop de ubicación) ni en background (`_nearestCourtInRadius` y
+  `seedDwellForCourt` leen `open`/`close` en minutos del caché
+  `courts_geo_cache`). Una sesión o permanencia ya empezada sigue aunque la
+  cancha cierre en el medio. Sin horario cargado cuenta como abierta. La regla
+  es `courtOpenAt` en `data/courts.dart` (pura, la comparten los dos isolates,
+  con test). En el mapa el radio de las cerradas va en azul frío
+  (`AppColors.closedZone`) y el cronómetro avisa "… está cerrada · abre a las".
 - Cambios en cómo se puntúa → `resolvePending()`. El multiplicador solo afecta los
   **puntos por tiempo**, no los bonus (resultado/racha/cancha nueva).
 - Catálogos de logros/títulos/niveles: `lib/data/achievements.dart`,

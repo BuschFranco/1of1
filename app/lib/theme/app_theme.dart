@@ -25,6 +25,10 @@ class AppColors {
   static const Color busy = Color(0xFFF59E0B);
   static const Color closed = Color(0xFF6B7280);
 
+  /// Zona (radio de detección) de una cancha cerrada por horario: azul frío,
+  /// para que se lea "apagada" frente al naranja de las abiertas.
+  static const Color closedZone = Color(0xFF5B8DEF);
+
   /// Fondo de Canchas y Crew: el `--bg-lowest` del sitio, MÁS oscuro que `bg`
   /// a propósito (esas dos pantallas son listas a pantalla completa y el
   /// contraste con las cards las hace respirar).

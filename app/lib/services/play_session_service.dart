@@ -1489,6 +1489,11 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
 
   void setCourts(List<Court> courts) => _courts = courts;
 
+  /// Cancha en la que estás parado pero que está cerrada por horario (y por
+  /// eso no arranca la detección). La muestra el cronómetro del mapa.
+  Court? _closedCourtNearby;
+  Court? get closedCourtNearby => _closedCourtNearby;
+
   /// Formatea segundos como reloj: "1:23:45" / "23:45" / "00:09".
   static String fmt(int seconds) {
     final h = seconds ~/ 3600;
@@ -2089,17 +2094,37 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
     // revisar la batería: si estás jugando y quedó muy baja, cerramos el partido.
     if (isPlaying) unawaited(_maybeEndForLowBattery());
 
-    // Cancha más cercana dentro del radio.
+    // Cancha más cercana dentro del radio. [near] es cualquiera (sirve para
+    // seguir una sesión o una permanencia ya empezadas aunque la cancha haya
+    // cerrado en el medio); [nearOpen], la abierta más cercana, es la única
+    // que puede ARRANCAR una permanencia: en una cancha cerrada por horario no
+    // se detecta la llegada.
     Court? near;
+    Court? nearOpen;
     double best = radiusMeters + 1;
+    double bestOpen = radiusMeters + 1;
     for (final c in _courts) {
       if (c.lat == 0 && c.lng == 0) continue;
       final d = Geolocator.distanceBetween(
           pos.latitude, pos.longitude, c.lat, c.lng);
-      if (d <= radiusMeters && d < best) {
+      if (d > radiusMeters) continue;
+      if (d < best) {
         best = d;
         near = c;
       }
+      if (!c.closedNow && d < bestOpen) {
+        bestOpen = d;
+        nearOpen = c;
+      }
+    }
+    // Para el cronómetro del mapa: estás en una cancha, pero está cerrada.
+    final closedHere = (!isPlaying && nearOpen == null && near != null &&
+            near.closedNow)
+        ? near
+        : null;
+    if (closedHere?.id != _closedCourtNearby?.id) {
+      _closedCourtNearby = closedHere;
+      notifyListeners();
     }
 
     if (isPlaying) {
@@ -2138,7 +2163,7 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
       _insideSince = null;
       if (DateTime.now().difference(_outsideSince!) >= exitGrace) {
         _endSession();
-        if (near != null) _beginDwell(near);
+        if (nearOpen != null) _beginDwell(nearOpen);
       }
       return;
     }
@@ -2188,12 +2213,12 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
       // Sigue abajo: si esta lectura cae en otra cancha, arranca dwell nuevo.
     }
 
-    // Caso 3: sin dwell en curso.
-    if (near != null) {
+    // Caso 3: sin dwell en curso. Solo en una cancha abierta.
+    if (nearOpen != null) {
       // "No juego" vigente en esta cancha: no sembramos la permanencia (el
       // arranque queda manual vía startManualNow hasta que el snooze caiga).
-      if (near.id == _snoozeCourtId && manualStartCourt != null) return;
-      _beginDwell(near); // arranca la permanencia en esta cancha
+      if (nearOpen.id == _snoozeCourtId && manualStartCourt != null) return;
+      _beginDwell(nearOpen); // arranca la permanencia en esta cancha
     } else if (!_background) {
       // Fuera de toda cancha y sin background: cortamos el foreground-service.
       _stopStream();

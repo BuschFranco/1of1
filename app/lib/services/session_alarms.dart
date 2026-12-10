@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/courts.dart' show courtOpenAt, nowMinutesOfDay;
 import 'api/api_client.dart';
 import 'api/api_config.dart';
 import 'notifications_service.dart';
@@ -1347,6 +1348,9 @@ Future<bool> seedDwellForCourt(String courtId) async {
 
   final court = await _courtFromCache(prefs, courtId);
   if (court == null) return false; // catálogo no cacheado todavía
+  // Cerrada por horario: no se arranca la detección (la geofence igual avisó
+  // la llegada; sin dwell no pasa nada más).
+  if (_courtClosedInCache(prefs, courtId)) return false;
 
   // "No juego" vigente en ESTA cancha: el usuario ya dijo que no. Si venció, se
   // limpia de paso (mismo criterio que el radar).
@@ -1409,6 +1413,26 @@ Future<(double, double)?> _currentLatLng() async {
   }
 }
 
+/// Cerrada ahora según el horario guardado en el caché. Una entrada sin
+/// horario (o un caché viejo, sin las claves) cuenta como abierta.
+bool _closedNowInCache(Map<String, dynamic> m) =>
+    courtOpenAt((m['open'] as num?)?.toInt(), (m['close'] as num?)?.toInt(),
+        nowMinutesOfDay()) ==
+    false;
+
+/// Si la cancha [courtId] está cerrada ahora (ver [_closedNowInCache]).
+bool _courtClosedInCache(SharedPreferences prefs, String courtId) {
+  final raw = prefs.getString(kCourtsGeoCacheKey);
+  if (raw == null || courtId.isEmpty) return false;
+  try {
+    for (final e in jsonDecode(raw) as List) {
+      final m = e as Map<String, dynamic>;
+      if (m['id'] == courtId) return _closedNowInCache(m);
+    }
+  } catch (_) {}
+  return false;
+}
+
 /// (nombre, lat, lng) de una cancha del cache por id. null si no está.
 Future<(String, double, double)?> _courtFromCache(
     SharedPreferences prefs, String courtId) async {
@@ -1429,8 +1453,9 @@ Future<(String, double, double)?> _courtFromCache(
   return null;
 }
 
-/// (id, nombre, lat, lng) de la cancha más cercana dentro del radio. null si
-/// ninguna cae dentro.
+/// (id, nombre, lat, lng) de la cancha ABIERTA más cercana dentro del radio.
+/// null si ninguna cae dentro. Se usa para detectar la llegada: en una cancha
+/// cerrada por horario no se arranca la detección.
 Future<(String, String, double, double)?> _nearestCourtInRadius(
     SharedPreferences prefs, double lat, double lng) async {
   final raw = prefs.getString(kCourtsGeoCacheKey);
@@ -1443,6 +1468,7 @@ Future<(String, String, double, double)?> _nearestCourtInRadius(
       final clat = (m['lat'] as num?)?.toDouble() ?? 0;
       final clng = (m['lng'] as num?)?.toDouble() ?? 0;
       if (clat == 0 && clng == 0) continue;
+      if (_closedNowInCache(m)) continue;
       final d = Geolocator.distanceBetween(lat, lng, clat, clng);
       if (d <= _kRadiusMeters && d < bestDist) {
         bestDist = d;

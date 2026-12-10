@@ -400,6 +400,9 @@ class _HomeScreenState extends State<HomeScreen>
     }
     _pageCtrl = PageController(initialPage: _index);
     _rebuildMarkers();
+    _openSig = _openSignature();
+    _openStateTimer = Timer.periodic(
+        const Duration(minutes: 1), (_) => _checkOpenStates());
     _loadInitialPosition();
     _startLocationUpdates();
     // El mapa reacciona a que el permiso de ubicación se conceda en caliente
@@ -561,8 +564,15 @@ class _HomeScreenState extends State<HomeScreen>
           circleId: CircleId('radius_${_filtered[i].id}'),
           center: LatLng(_filtered[i].lat, _filtered[i].lng),
           radius: PlaySessionService.radiusMeters,
-          fillColor: AppColors.accent.withAlpha(i == _index ? 46 : 18),
-          strokeColor: AppColors.accent.withAlpha(i == _index ? 170 : 80),
+          // Cerrada por horario: azul frío (ahí no se detectan sesiones).
+          fillColor: (_filtered[i].closedNow
+                  ? AppColors.closedZone
+                  : AppColors.accent)
+              .withAlpha(i == _index ? 46 : 18),
+          strokeColor: (_filtered[i].closedNow
+                  ? AppColors.closedZone
+                  : AppColors.accent)
+              .withAlpha(i == _index ? 170 : 80),
           strokeWidth: 1,
         ),
     };
@@ -590,8 +600,24 @@ class _HomeScreenState extends State<HomeScreen>
     widget.onFocusConsumed?.call();
   }
 
+  // Las canchas abren y cierran con la hora: cada minuto se revisa si cambió
+  // alguna y, solo entonces, se repintan los radios.
+  Timer? _openStateTimer;
+  String _openSig = '';
+
+  String _openSignature() =>
+      [for (final c in _filtered) if (c.closedNow) c.id].join(',');
+
+  void _checkOpenStates() {
+    final sig = _openSignature();
+    if (sig == _openSig || !mounted) return;
+    _openSig = sig;
+    setState(_rebuildMarkers);
+  }
+
   @override
   void dispose() {
+    _openStateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _locSvc?.removeListener(_onLocationFix);
     _posStream?.cancel();
@@ -1437,6 +1463,16 @@ class _HomeScreenState extends State<HomeScreen>
   /// 00:00 e indica que hay que acercarse a una cancha; el partido (y el botón
   /// para arrancarlo manualmente) recién se habilitan al entrar al radio.
   Widget _idleTimer(BuildContext context) {
+    // Parado en una cancha cerrada por horario: se avisa por qué no arranca.
+    final closed = context.watch<PlaySessionService>().closedCourtNearby;
+    final opens = closed?.openTod;
+    final idleText = closed == null
+        ? 'Acercate a una cancha para jugar'
+        : opens == null
+            ? '${closed.name} está cerrada ahora'
+            : '${closed.name} está cerrada · abre a las '
+                '${opens.hour.toString().padLeft(2, '0')}:'
+                '${opens.minute.toString().padLeft(2, '0')}';
     return Center(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -1462,7 +1498,7 @@ class _HomeScreenState extends State<HomeScreen>
             const SizedBox(width: 10),
             Flexible(
               child: Text(
-                'Acercate a una cancha para jugar',
+                idleText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.grotesk(size: 11, color: AppColors.white(0.55)),

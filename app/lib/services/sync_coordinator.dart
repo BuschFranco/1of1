@@ -503,7 +503,16 @@ class SyncCoordinator with WidgetsBindingObserver {
         jsonEncode([
           for (final c in courts)
             if (!(c.lat == 0 && c.lng == 0))
-              {'id': c.id, 'name': c.name, 'lat': c.lat, 'lng': c.lng},
+              {
+                'id': c.id,
+                'name': c.name,
+                'lat': c.lat,
+                'lng': c.lng,
+                // Horario en minutos (null = sin horario): el isolate no
+                // arranca la detección en una cancha cerrada.
+                'open': c.openMinutes,
+                'close': c.closeMinutes,
+              },
         ]),
       );
     } catch (_) {}
