@@ -1,0 +1,39 @@
+# Gestión de 1of1 en Google Play sin compilar: estado de los canales, promover
+# versiones, lanzamientos graduales, reseñas y ficha. Ver tools/play/play.py.
+#   gh workflow run play-manage.yml -f args="status"
+#   gh workflow run play-manage.yml -f args="promote --from internal --to beta"
+#   gh workflow run play-manage.yml -f args="reviews"
+name: Play manage
+
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: 'Comando de tools/play/play.py (ej. "status")'
+        type: string
+        default: status
+
+concurrency:
+  group: play-manage
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet google-auth requests
+      - name: play.py
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ARGS: ${{ inputs.args }}
+        # eval para respetar las comillas de --text "..."; el input solo lo
+        # puede mandar quien tiene permiso de escritura en el repo.
+        run: eval "python tools/play/play.py $ARGS"
