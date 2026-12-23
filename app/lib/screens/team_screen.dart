@@ -75,19 +75,19 @@ class _TeamScreenState extends State<TeamScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (t.power != null) ...[
-                          sectionLabel('PRONÓSTICO DE LA TEMPORADA'),
+                          sectionLabel('Pronóstico de la temporada'),
                           const SizedBox(height: 8),
                           _power(t.power!, color),
                           const SizedBox(height: 18),
                         ],
                         if (t.averages.isNotEmpty) ...[
-                          sectionLabel('PROMEDIOS POR PARTIDO'),
+                          sectionLabel('Promedios por partido'),
                           const SizedBox(height: 8),
                           _averages(t.averages),
                           const SizedBox(height: 18),
                         ],
                         if (t.roster.isNotEmpty) ...[
-                          sectionLabel('PLANTEL'),
+                          sectionLabel('Plantel'),
                           const SizedBox(height: 8),
                           _roster(t.roster, color),
                         ],
@@ -103,12 +103,11 @@ class _TeamScreenState extends State<TeamScreen> {
   Widget _hero(TeamProfile? t, Color color) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.65), AppColors.bg],
+        color: AppColors.bg,
+        border: Border(
+          top: BorderSide(color: color, width: 3),
+          bottom: BorderSide(color: AppColors.white(0.08)),
         ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: SafeArea(
         bottom: false,
@@ -124,18 +123,7 @@ class _TeamScreenState extends State<TeamScreen> {
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.06),
-                  boxShadow: [
-                    BoxShadow(
-                        color: color.withValues(alpha: 0.45), blurRadius: 26),
-                  ],
-                ),
-                child: TeamLogo(url: t?.logo ?? '', size: 84),
-              ),
+              TeamLogo(url: t?.logo ?? '', size: 84),
               const SizedBox(height: 10),
               Text(t?.name ?? '',
                   textAlign: TextAlign.center,

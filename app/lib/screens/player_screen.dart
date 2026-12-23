@@ -85,19 +85,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (p.season != null) ...[
-                          sectionLabel('PROMEDIOS DE LA TEMPORADA'),
+                          sectionLabel('Promedios de la temporada'),
                           const SizedBox(height: 8),
                           _averages(p.season!, p.career, color),
                           const SizedBox(height: 18),
                         ],
                         if (p.lastGames.isNotEmpty) ...[
-                          sectionLabel('ÚLTIMOS PARTIDOS'),
+                          sectionLabel('Últimos partidos'),
                           const SizedBox(height: 8),
                           _lastGames(p.lastGames),
                           const SizedBox(height: 18),
                         ],
                         if (p.info.isNotEmpty) ...[
-                          sectionLabel('FICHA'),
+                          sectionLabel('Ficha'),
                           const SizedBox(height: 8),
                           _info(p.info),
                         ],
@@ -114,12 +114,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final headshot = p?.headshot ?? widget.headshot ?? '';
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.6), AppColors.bg],
+        color: AppColors.bg,
+        border: Border(
+          top: BorderSide(color: color, width: 3),
+          bottom: BorderSide(color: AppColors.white(0.08)),
         ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: SafeArea(
         bottom: false,
@@ -142,12 +141,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: AppColors.white(0.06),
-                      border: Border.all(color: color, width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                            color: color.withValues(alpha: 0.45),
-                            blurRadius: 24),
-                      ],
+                      border: Border.all(color: AppColors.white(0.12)),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: headshot.isEmpty
@@ -168,9 +162,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       children: [
                         if ((p?.jersey ?? '').isNotEmpty)
                           Text('#${p!.jersey}',
-                              style: AppText.display(
-                                  size: 28,
-                                  color: color.withValues(alpha: 0.9))),
+                              style: AppText.archivo(
+                                  size: 14,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.white(0.55))),
                         Text(p?.name ?? widget.name ?? '',
                             style: AppText.display(
                                 size: 26, color: AppColors.ink)),
@@ -227,12 +222,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [color.withValues(alpha: 0.25), AppColors.card],
-            ),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
+            color: AppColors.card,
           ),
           child: Column(
             children: [
@@ -435,12 +425,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 }
 
 /// Etiqueta de sección en acento (mismo estilo en partido, jugador y equipo).
-Widget sectionLabel(String t) => Text(t,
-    style: AppText.grotesk(
-        size: 10,
-        weight: FontWeight.w800,
-        color: AppColors.accent,
-        letterSpacing: 0.14));
+Widget sectionLabel(String t) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(t,
+          style: AppText.archivo(size: 16, weight: FontWeight.w800)),
+    );
 
 /// Card base de la sección Partidos.
 Widget cardBox({required Widget child, EdgeInsets? padding}) => Container(

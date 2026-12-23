@@ -1157,10 +1157,10 @@ class _MatchStatsSheetState extends State<_MatchStatsSheet> {
       _partidos == 1 ? (_unico == PlayResult.win ? 1 : 0) : _ganados;
 
   Color _colorDe(PlayResult? r) => switch (r) {
-        PlayResult.win => AppColors.open,
-        PlayResult.loss => AppColors.accentDark,
+        PlayResult.win => AppColors.resultWin,
+        PlayResult.loss => AppColors.resultLoss,
         PlayResult.tie => AppColors.white(0.7),
-        PlayResult.training => AppColors.accent,
+        PlayResult.training => AppColors.resultTraining,
         _ => AppColors.white(0.4),
       };
 

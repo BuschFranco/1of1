@@ -22,6 +22,13 @@ class AppColors {
 
   // Estados (brillantes sobre dark).
   static const Color open = Color(0xFF22C55E);
+
+  // Resultado de una sesión (historial, detalle, cierre, cancha). Fuente única:
+  // la derrota antes era `accentDark` (naranja oscuro) y se confundía con el
+  // entrenamiento, que es naranja.
+  static const Color resultWin = Color(0xFF22C55E);
+  static const Color resultLoss = Color(0xFFEF4444);
+  static const Color resultTraining = accent;
   static const Color busy = Color(0xFFF59E0B);
   static const Color closed = Color(0xFF6B7280);
 

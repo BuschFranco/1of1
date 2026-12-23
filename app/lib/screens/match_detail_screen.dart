@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../data/achievements.dart';
 import '../data/courts.dart';
@@ -14,7 +13,6 @@ import '../services/analytics_service.dart';
 import '../services/cache/court_image_cache.dart';
 import '../services/courts_provider.dart';
 import '../services/play_session_service.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/busy_overlay.dart';
@@ -82,25 +80,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final hidden = context.read<PlaySessionService>().effectiveHiddenFor(s);
     // Null si ocultó duración Y horario: sin items la franja quedaría como una
     // caja vacía con bordes.
-    final statStrip = _statStrip(s, ended, hidden);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Gradient sutil de fondo.
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [AppColors.bg, Color(0xFF0D0D0D), AppColors.bg],
-                ),
-              ),
-            ),
-          ),
+          const Positioned.fill(child: ColoredBox(color: AppColors.bg)),
           SafeArea(
             child: Column(
               children: [
@@ -156,19 +142,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                         if (!hidden.contains(MatchSection.ubicacion) ||
                             !hidden.contains(MatchSection.resultado))
                           const SizedBox(height: 22),
-                        // Puntos protagonista. Nunca se oculta: es lo que
-                        // garantiza que el resumen no quede vacío.
-                        _pointsHero(s),
-                        // Franja de stats (duración · fecha · hora).
-                        if (statStrip != null) ...[
-                          const SizedBox(height: 22),
-                          statStrip,
-                        ],
-                        if (s.hasFormats &&
-                            !hidden.contains(MatchSection.duracion)) ...[
-                          const SizedBox(height: 22),
-                          _formatRow(s),
-                        ],
+                        // La sesión: EXP, duración, fecha, hora y formato en una
+                        // planilla. La EXP nunca se oculta: garantiza que el
+                        // resumen no quede vacío.
+                        _summaryCard(s, ended, hidden),
                         // Desglose de la sesión (varios partidos).
                         if (s.isMultiGame &&
                             !hidden.contains(MatchSection.desglose)) ...[
@@ -217,8 +194,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                           const SizedBox(height: 14),
                           _healthDiagnoseLink(s),
                         ],
-                        const SizedBox(height: 24),
-                        _brandFooter(),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
@@ -404,13 +380,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('ESPERANDO AL RELOJ',
-                        style: AppText.display(
-                          size: 21,
+                    Text('Esperando al reloj',
+                        style: AppText.archivo(
+                          size: 18,
+                          weight: FontWeight.w800,
                           color: AppColors.accent,
-                          letterSpacing: -0.01,
-                          height: 1.0,
-                          shadows: AppFx.accentGlow(),
+                          height: 1.1,
                         )),
                     const SizedBox(height: 7),
                     Text(
@@ -466,13 +441,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 : 'Ver de dónde vienen estos datos'));
     return PressableWidget(
       onTap: () => _showHealthDiagnose(s),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.white(0.04),
-          borderRadius: BorderRadius.circular(AppShape.rCard),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
         child: Row(
           children: [
             Icon(Icons.help_outline, size: 16, color: AppColors.white(0.4)),
@@ -612,64 +582,101 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     );
   }
 
-  /// Puntos protagonista del partido.
-  Widget _pointsHero(PlaySession s) {
-    final has = s.points > 0;
-    return Column(
+  /// La sesión en una planilla: EXP ganada, duración, fecha, hora y formato.
+  /// Respeta lo que el usuario ocultó (duración y horario son toggles
+  /// distintos; el formato va con la duración, como antes).
+  Widget _summaryCard(PlaySession s, DateTime ended, Set<MatchSection> hidden) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final rows = <(String, String)>[
+      if (!hidden.contains(MatchSection.duracion))
+        ('Duración', PlaySessionService.fmt(s.seconds)),
+      if (!hidden.contains(MatchSection.horario)) ...[
+        ('Fecha', _fmtDate(ended)),
+        ('Hora', '${two(ended.hour)}:${two(ended.minute)}'),
+      ],
+      if (s.hasFormats && !hidden.contains(MatchSection.duracion))
+        (
+          s.formatList.length == 1 ? 'Formato' : 'Formatos',
+          s.formatList.map((n) => '$n vs $n').join(' · ')
+        ),
+    ];
+    return _sheetCard(
+      title: 'La sesión',
+      trailing: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(s.points > 0 ? '+${s.points}' : '—',
+              style: AppText.display(
+                  size: 34,
+                  color: s.points > 0 ? AppColors.accent : AppColors.white(0.4))),
+          const SizedBox(width: 5),
+          Text('EXP',
+              style: AppText.grotesk(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: AppColors.white(0.5))),
+        ],
+      ),
       children: [
-        Text(has ? '+${s.points}' : '—',
-            style: AppText.display(
-                size: 64,
-                weight: FontWeight.w900,
-                height: 1.0,
-                color: has ? AppColors.accent : AppColors.white(0.4))),
-        const SizedBox(height: 4),
-        Text('EXP GANADA',
-            style: AppText.archivo(
-                size: 12,
-                weight: FontWeight.w800,
-                color: AppColors.white(0.6),
-                letterSpacing: 0.14)),
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0)
+            Divider(height: 1, thickness: 1, color: AppColors.white(0.05)),
+          _statLine(rows[i].$1, rows[i].$2),
+        ],
       ],
     );
   }
 
-  /// Franja única con duración · fecha · hora, separadas por líneas finas.
-  ///
-  /// Los items se arman según lo que el usuario dejó visible (duración y horario
-  /// son toggles distintos) y los divisores se intercalan después, así no queda
-  /// una línea colgando de un borde. Devuelve **null** si no sobrevivió ningún
-  /// item: la franja vacía sería una caja con bordes y nada adentro.
-  Widget? _statStrip(PlaySession s, DateTime ended, Set<MatchSection> hidden) {
-    final items = <Widget>[
-      if (!hidden.contains(MatchSection.duracion))
-        _inlineStat('DURACIÓN', PlaySessionService.fmt(s.seconds)),
-      if (!hidden.contains(MatchSection.horario)) ...[
-        _inlineStat('FECHA', _fmtDate(ended)),
-        _inlineStat('HORA',
-            '${ended.hour.toString().padLeft(2, '0')}:${ended.minute.toString().padLeft(2, '0')}'),
-      ],
-    ];
-    if (items.isEmpty) return null;
-
-    final row = <Widget>[];
-    for (var i = 0; i < items.length; i++) {
-      if (i > 0) row.add(_vDivider());
-      row.add(Expanded(child: items[i]));
-    }
+  /// Tarjeta de planilla del resumen: título a la izquierda, un dato
+  /// destacado opcional a la derecha y el contenido debajo. Mismo estilo para
+  /// La sesión, Puntuación en partidos y Estado.
+  Widget _sheetCard({
+    required String title,
+    Widget? subtitle,
+    Widget? trailing,
+    required List<Widget> children,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(AppShape.rCard),
         border: Border.all(color: AppColors.line, width: 1),
       ),
-      child: Row(children: row),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style:
+                            AppText.archivo(size: 16, weight: FontWeight.w800)),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      subtitle,
+                    ],
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          if (children.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            ...children,
+          ],
+        ],
+      ),
     );
   }
-
-  Widget _vDivider() =>
-      Container(width: 1, height: 30, color: AppColors.white(0.1));
 
   /// Lo que anotó el usuario en "¿Cómo te fue?": total de puntos + desglose por
   /// valor de tiro. Distinto de los "PUNTOS GANADOS" que otorga la app.
@@ -692,52 +699,26 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       lines.add(_statLine(items[i].label, items[i].value));
     }
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-        border: Border.all(color: AppColors.line, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.sports_basketball, size: 13, color: AppColors.accent),
-              const SizedBox(width: 6),
-              Text('PUNTUACIÓN EN PARTIDOS',
-                  style: AppText.archivo(
-                      size: 12,
-                      weight: FontWeight.w800,
-                      color: AppColors.white(0.65),
-                      letterSpacing: 0.1)),
-              if (pts > 0) ...[
-                const Spacer(),
+    return _sheetCard(
+      title: 'Puntuación en partidos',
+      trailing: pts > 0
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text('$pts',
-                    style: AppText.display(
-                        size: 40,
-                        weight: FontWeight.w900,
-                        height: 1.0,
-                        color: AppColors.accent)),
+                    style: AppText.display(size: 34, color: AppColors.accent)),
                 const SizedBox(width: 5),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text('PTS',
-                      style: AppText.grotesk(
-                          size: 10,
-                          weight: FontWeight.w700,
-                          color: AppColors.white(0.4))),
-                ),
+                Text('pts',
+                    style: AppText.grotesk(
+                        size: 12,
+                        weight: FontWeight.w600,
+                        color: AppColors.white(0.5))),
               ],
-            ],
-          ),
-          if (lines.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            ...lines,
-          ],
-        ],
-      ),
+            )
+          : null,
+      children: lines,
     );
   }
 
@@ -774,154 +755,281 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         ),
         const SizedBox(height: 5),
         Text(label,
-            style: AppText.archivo(
-                size: 11,
-                weight: FontWeight.w800,
-                color: AppColors.white(0.55),
-                letterSpacing: 0.1)),
+            style: AppText.grotesk(
+                size: 12,
+                weight: FontWeight.w600,
+                color: AppColors.white(0.55))),
       ],
     );
   }
 
-  /// Formato jugado: una pastilla "4 VS 4" por formato (sin comas), igual que
-  /// en la imagen para compartir pero a menor escala.
-  Widget _formatRow(PlaySession s) {
-    return Column(
-      children: [
-        Text('FORMATO',
-            style: AppText.archivo(
-                size: 11,
-                weight: FontWeight.w800,
-                color: AppColors.white(0.55),
-                letterSpacing: 0.1)),
-        const SizedBox(height: 10),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final n in s.formatList) _vsPill(n, scale: 0.62),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget _vDivider() =>
+      Container(width: 1, height: 30, color: AppColors.white(0.1));
 
-  /// "Tu estado": todas las métricas de salud disponibles, como chips.
+  /// Estado: las métricas de salud en una grilla de dos columnas (etiqueta y
+  /// valor, sin íconos), las zonas cardíacas como una barra apilada con su
+  /// leyenda y, si hay pulso suficiente, el tiempo de juego. Solo aparece lo
+  /// que tiene dato.
   Widget _healthStrip(PlaySession s) {
-    // Métricas planas con color por tipo (sin cajas grises). Solo las que tienen
-    // dato: lo que esté en 0/null no aparece.
-    final metrics = <Widget>[
-      // El "~" y el sufijo "est." marcan lo que calculamos nosotros a partir de
-      // los pasos (con un peso fijo), no lo que midió el reloj. Sin eso, un
-      // récord de calorías podía ser de un número inventado.
+    final p = s.play;
+    String dist(double m) =>
+        m >= 1000 ? '${(m / 1000).toStringAsFixed(2)} km' : '${m.round()} m';
+    // El "~" marca lo que calculamos nosotros (no lo midió el reloj).
+    final cells = <(String, String)>[
       if (s.calories > 0)
-        _healthMetric(
-            Icons.local_fire_department,
-            const Color(0xFFFF6B1A),
-            '${s.caloriesEstimated ? '~' : ''}${s.calories.round()}',
-            s.caloriesEstimated ? 'kcal est.' : 'kcal'),
-      if (s.steps > 0)
-        _healthMetric(Icons.directions_walk, const Color(0xFF22C55E),
-            '${s.steps}', 'pasos'),
-      // Minutos en zona alta (≥70% del pulso máximo): refleja cuánto jugaste
-      // fuerte, que el promedio de la sesión no muestra (lo diluyen las esperas).
-      if (intenseMinutes(s) != null)
-        _healthMetric(Icons.local_fire_department_outlined,
-            const Color(0xFFF97316), '${intenseMinutes(s)}', 'min intensos'),
-      if (s.maxHr != null && s.maxHr! > 0)
-        _healthMetric(
-            Icons.monitor_heart, const Color(0xFFF43F5E), '${s.maxHr}', 'bpm máx'),
+        (
+          s.caloriesEstimated ? 'Calorías (estimadas)' : 'Calorías',
+          '${s.caloriesEstimated ? '~' : ''}${s.calories.round()} kcal'
+        ),
+      if (p?.avgHrPlay != null)
+        ('Pulso jugando', '${p!.approximate ? '~' : ''}${p.avgHrPlay} bpm'),
       if (s.avgHr != null)
-        _healthMetric(
-            Icons.favorite, const Color(0xFFEF4444), '${s.avgHr}', 'bpm prom.'),
+        (p?.avgHrPlay != null ? 'Pulso de la sesión' : 'Pulso promedio',
+            '${s.avgHr} bpm'),
+      if (s.maxHr != null && s.maxHr! > 0) ('Pulso máximo', '${s.maxHr} bpm'),
+      // Minutos en zona alta (≥70% del máximo): cuánto jugaste fuerte.
+      if (intenseMinutes(s) != null)
+        ('Minutos intensos', '${intenseMinutes(s)} min'),
+      if (s.steps > 0) ('Pasos', '${s.steps}'),
       if (s.distance > 0)
-        _healthMetric(
-            Icons.straighten,
-            const Color(0xFF3B82F6),
-            '${s.distanceEstimated ? '~' : ''}'
-                '${s.distance >= 1000 ? (s.distance / 1000).toStringAsFixed(2) : s.distance.round()}',
-            '${s.distance >= 1000 ? 'km' : 'm'}${s.distanceEstimated ? ' est.' : ''}'),
-      // Oxígeno, pulso en reposo, HRV, respiración y velocidad ya no se
-      // muestran: las primeras son mediciones diarias o esporádicas del reloj
-      // (no de la sesión) y la velocidad promediaba caminar entre partidos con
-      // correr. Se siguen guardando, por si un día se les da contexto.
+        (
+          s.distanceEstimated ? 'Distancia (estimada)' : 'Distancia',
+          '${s.distanceEstimated ? '~' : ''}${dist(s.distance)}'
+        ),
     ];
-    final hasZones = s.hrZones != null &&
-        s.hrZones!.any((z) => z > 0);
-    final calorieRecord = context.read<PlaySessionService>().calorieRecord;
+    final hasZones = s.hrZones != null && s.hrZones!.any((z) => z > 0);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.monitor_heart_outlined, size: 13, color: AppColors.accent),
-            const SizedBox(width: 6),
-            Text('ESTADO',
-                style: AppText.grotesk(
-                    size: 10.5,
-                    weight: FontWeight.w700,
-                    color: AppColors.white(0.5),
-                    letterSpacing: 0.12)),
-            // Sin señal de reloj (no hay pulso ni sesión), estos números salen
-            // del teléfono: decirlo evita que un dato bajo se lea como propio.
-            if (!s.fromWearable) ...[
-              const SizedBox(width: 6),
-              Text('· del teléfono',
+    Widget cell((String, String) c) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(c.$1,
                   style: AppText.grotesk(
-                      size: 10, color: AppColors.white(0.35))),
+                      size: 12,
+                      weight: FontWeight.w600,
+                      color: AppColors.white(0.55))),
+              const SizedBox(height: 3),
+              Text(c.$2,
+                  style: AppText.archivo(size: 18, weight: FontWeight.w800)),
             ],
-            if (s.calorieRecord) ...[
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: kGold.withAlpha(38),
-                  borderRadius: BorderRadius.circular(AppShape.rChip),
-                  border: Border.all(color: kGold),
+          ),
+        );
+
+    final grid = <Widget>[];
+    for (var i = 0; i < cells.length; i += 2) {
+      if (i > 0) {
+        grid.add(Divider(height: 1, thickness: 1, color: AppColors.white(0.05)));
+      }
+      grid.add(Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: cell(cells[i])),
+          const SizedBox(width: 16),
+          Expanded(
+              child: i + 1 < cells.length
+                  ? cell(cells[i + 1])
+                  : const SizedBox.shrink()),
+        ],
+      ));
+    }
+
+    return _sheetCard(
+      title: 'Estado',
+      // Sin señal de reloj, estos números salen del teléfono: decirlo evita
+      // que un dato bajo se lea como propio. El récord, en texto.
+      subtitle: (!s.fromWearable || s.calorieRecord)
+          ? Text(
+              [
+                if (!s.fromWearable) 'Datos del teléfono',
+                if (s.calorieRecord) 'Récord de calorías',
+              ].join(' · '),
+              style: AppText.grotesk(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: s.calorieRecord ? kGold : AppColors.white(0.45)),
+            )
+          : null,
+      children: [
+        ...grid,
+        if (hasZones) ...[
+          Divider(height: 1, thickness: 1, color: AppColors.white(0.05)),
+          _zoneBar(s.hrZones!),
+        ],
+        if (p != null && p.totalSeconds > 0) ...[
+          Divider(height: 1, thickness: 1, color: AppColors.white(0.05)),
+          _playTimeline(s),
+        ],
+      ],
+    );
+  }
+
+  /// Zonas cardíacas: una barra apilada (tiempo en cada zona) con la leyenda
+  /// en texto. Reemplaza a la dona: comparar largos es más fácil que ángulos.
+  Widget _zoneBar(List<int> zones) {
+    final total = zones.fold(0, (a, z) => a + z);
+    if (total == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Zonas cardíacas',
+              style: AppText.grotesk(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: AppColors.white(0.55))),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: SizedBox(
+              height: 10,
+              child: Row(
+                children: [
+                  for (var i = 0; i < 5; i++)
+                    if (zones[i] > 0)
+                      Expanded(
+                        flex: zones[i],
+                        child: Container(color: _zoneColors[i]),
+                      ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < 5; i++)
+                if (zones[i] > 0)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                              color: _zoneColors[i],
+                              borderRadius: BorderRadius.circular(2))),
+                      const SizedBox(width: 5),
+                      Text(
+                          '${_zoneLabels[i]} ${(zones[i] * 100 / total).round()}%',
+                          style: AppText.grotesk(
+                              size: 11.5, color: AppColors.white(0.7))),
+                    ],
+                  ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tiempo de juego: cuánto se jugó de lo que se estuvo en la cancha y una
+  /// barra con los tramos de juego y de pausa (detectados desde el pulso).
+  /// Con el reloj midiendo espaciado se marca como aproximado y se explica.
+  Widget _playTimeline(PlaySession s) {
+    final p = s.play!;
+    final start = DateTime.fromMillisecondsSinceEpoch(s.endedAtMillis)
+        .subtract(Duration(seconds: p.totalSeconds));
+    String hm(int secs) {
+      final t = start.add(Duration(seconds: secs));
+      return '${t.hour.toString().padLeft(2, '0')}:'
+          '${t.minute.toString().padLeft(2, '0')}';
+    }
+
+    String dur(int secs) {
+      final h = secs ~/ 3600, m = (secs % 3600) ~/ 60;
+      return h == 0 ? '$m min' : (m == 0 ? '$h h' : '$h h $m');
+    }
+
+    final gapMin = (p.sampleGapSeconds / 60).round();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Tiempo de juego',
+              style: AppText.grotesk(
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: AppColors.white(0.55))),
+          const SizedBox(height: 6),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${p.approximate ? '~' : ''}${dur(p.playSeconds)}',
+                  style: AppText.display(size: 26, color: AppColors.accent),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                TextSpan(
+                  text: '  jugados de ${dur(p.totalSeconds)} en la cancha',
+                  style: AppText.grotesk(
+                      size: 12, color: AppColors.white(0.6)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Barra de la sesión: naranja = juego, gris = pausa.
+          LayoutBuilder(builder: (context, c) {
+            final w = c.maxWidth;
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: SizedBox(
+                height: 12,
+                width: w,
+                child: Stack(
                   children: [
-                    Icon(Icons.bolt, size: 11, color: kGold),
-                    const SizedBox(width: 3),
-                    Text('RÉCORD',
-                        style: AppText.grotesk(
-                            size: 8.5, weight: FontWeight.w800, color: kGold)),
+                    Container(color: AppColors.white(0.08)),
+                    for (final b in p.blocks)
+                      Positioned(
+                        left: w * b[0] / p.totalSeconds,
+                        width: (w * (b[1] - b[0]) / p.totalSeconds)
+                            .clamp(2.0, w),
+                        top: 0,
+                        bottom: 0,
+                        child: Container(
+                          color: AppColors.accent
+                              .withValues(alpha: p.approximate ? 0.7 : 1),
+                        ),
+                      ),
                   ],
                 ),
               ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-        // Donut de zonas cardíacas + gauge de calorías (si hay datos).
-        if (hasZones || s.calories > 0) ...[
+            );
+          }),
+          const SizedBox(height: 4),
           Row(
             children: [
-              if (hasZones) Expanded(child: _hrZoneDonut(s.hrZones!)),
-              if (hasZones && s.calories > 0) const SizedBox(width: 16),
-              if (s.calories > 0)
-                Expanded(
-                    child: _calorieGauge(s.calories, calorieRecord)),
+              Text(hm(0),
+                  style: AppText.grotesk(
+                      size: 10, color: AppColors.white(0.4))),
+              const Spacer(),
+              Text(hm(p.totalSeconds),
+                  style: AppText.grotesk(
+                      size: 10, color: AppColors.white(0.4))),
             ],
           ),
-          const SizedBox(height: 12),
+          if (p.blocks.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Jugaste: ${p.blocks.map((b) => '${hm(b[0])}–${hm(b[1])}').join(' · ')}',
+              style: AppText.grotesk(size: 11, color: AppColors.white(0.65)),
+            ),
+          ],
+          if (p.approximate) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Aproximado: el reloj midió el pulso cada ~$gapMin min, así que '
+              'no se sabe el minuto exacto en que paraste. Iniciá un '
+              'entrenamiento de básquet en el reloj para tenerlo al minuto.',
+              style: AppText.grotesk(size: 10.5, color: AppColors.white(0.45)),
+            ),
+          ],
         ],
-        // Centradas. El SizedBox de ancho infinito es imprescindible: la Column
-        // usa crossAxisAlignment.start, así que sin él el Wrap se encoge al
-        // ancho de su contenido y `WrapAlignment.center` no centra nada.
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            spacing: 22,
-            runSpacing: 14,
-            alignment: WrapAlignment.center,
-            children: metrics,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -934,174 +1042,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     Color(0xFF991B1B), // Máximo (rojo oscuro)
   ];
   static const _zoneLabels = ['Calentamiento', 'Quema', 'Cardio', 'Pico', 'Máximo'];
-
-  Widget _hrZoneDonut(List<int> zones) {
-    final total = zones.fold(0, (s, z) => s + z);
-    if (total == 0) return const SizedBox.shrink();
-
-    final sections = List.generate(5, (i) {
-      final pct = zones[i] / total * 100;
-      return PieChartSectionData(
-        value: zones[i].toDouble(),
-        color: _zoneColors[i],
-        radius: 14,
-        title: pct >= 8 ? '${pct.round()}%' : '',
-        titleStyle: AppText.grotesk(
-            size: 9, weight: FontWeight.w700, color: Colors.white),
-        titlePositionPercentageOffset: 0.55,
-      );
-    });
-
-    return Column(
-      children: [
-        SizedBox(
-          height: 100,
-          child: PieChart(
-            PieChartData(
-              sections: sections,
-              centerSpaceRadius: 28,
-              sectionsSpace: 1,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        // Leyenda compacta
-        Wrap(
-          spacing: 8,
-          runSpacing: 2,
-          children: List.generate(5, (i) {
-            if (zones[i] == 0) return const SizedBox.shrink();
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                        color: _zoneColors[i], shape: BoxShape.circle)),
-                const SizedBox(width: 3),
-                Text(_zoneLabels[i],
-                    style: AppText.grotesk(
-                        size: 8, color: AppColors.white(0.5))),
-              ],
-            );
-          }),
-        ),
-      ],
-    );
-  }
-
-  /// Gauge de calorías: arco que muestra calorías vs récord personal.
-  Widget _calorieGauge(double calories, double record) {
-    final pct = record > 0 ? (calories / record).clamp(0.0, 1.0) : 0.0;
-    final color = pct >= 1.0
-        ? kGold
-        : (pct >= 0.7
-            ? AppColors.accent
-            : AppColors.white(0.4));
-
-    return Column(
-      children: [
-        SizedBox(
-          height: 100,
-          width: 100,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox(
-                height: 80,
-                width: 80,
-                child: CircularProgressIndicator(
-                  value: pct > 0 ? pct : 0.001,
-                  strokeWidth: 8,
-                  backgroundColor: AppColors.white(0.08),
-                  valueColor: AlwaysStoppedAnimation(color),
-                  strokeCap: StrokeCap.round,
-                ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('${calories.round()}',
-                      style: AppText.archivo(
-                          size: 22,
-                          weight: FontWeight.w900,
-                          color: color)),
-                  Text('kcal',
-                      style: AppText.grotesk(
-                          size: 9, color: AppColors.white(0.4))),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(record > 0 ? 'Récord: ${record.round()}' : 'Sin récord',
-            style: AppText.grotesk(size: 8, color: AppColors.white(0.4))),
-      ],
-    );
-  }
-
-  /// Métrica de salud plana (sin caja): ícono a color + valor + unidad chica.
-  Widget _healthMetric(IconData icon, Color color, String value, String unit) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Text(value,
-            style: AppText.archivo(
-                size: 17, weight: FontWeight.w900, color: AppColors.ink)),
-        const SizedBox(width: 3),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 1),
-          child: Text(unit,
-              style: AppText.grotesk(size: 10, color: AppColors.white(0.4))),
-        ),
-      ],
-    );
-  }
-
-  Widget _brandFooter() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 24,
-                height: 2,
-                decoration: BoxDecoration(
-                  color: AppColors.white(0.15),
-                  borderRadius: BorderRadius.circular(100),
-                ),
-              ),
-              const SizedBox(width: 10),
-              const AppLogo(height: 22),
-              const SizedBox(width: 10),
-              Container(
-                width: 24,
-                height: 2,
-                decoration: BoxDecoration(
-                  color: AppColors.white(0.15),
-                  borderRadius: BorderRadius.circular(100),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('Estadísticas provistas por 1of1',
-              style: AppText.grotesk(
-                  size: 9.5,
-                  weight: FontWeight.w500,
-                  color: AppColors.white(0.3),
-                  letterSpacing: 0.06)),
-        ],
-      ),
-    );
-  }
 
   Widget _shareButton(BuildContext context) {
     return PressableWidget(
@@ -1287,13 +1227,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   static (Color, String) _resultStyle(PlayResult? r) {
     switch (r) {
       case PlayResult.win:
-        return (AppColors.open, 'VICTORIA');
+        return (AppColors.resultWin, 'VICTORIA');
       case PlayResult.loss:
-        return (AppColors.accentDark, 'DERROTA');
+        return (AppColors.resultLoss, 'DERROTA');
       case PlayResult.tie:
         return (AppColors.white(0.7), 'EMPATE');
       case PlayResult.training:
-        return (AppColors.accent, 'ENTRENAMIENTO');
+        return (AppColors.resultTraining, 'ENTRENAMIENTO');
       case PlayResult.notCounted:
       case null:
         return (AppColors.white(0.4), 'SIN INFO');

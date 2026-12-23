@@ -1674,13 +1674,13 @@ class _MyCourtHistory extends StatelessWidget {
   (Color, String) _resultStyle(PlayResult? r) {
     switch (r) {
       case PlayResult.win:
-        return (AppColors.open, 'VICTORIA');
+        return (AppColors.resultWin, 'VICTORIA');
       case PlayResult.loss:
-        return (AppColors.accentDark, 'DERROTA');
+        return (AppColors.resultLoss, 'DERROTA');
       case PlayResult.tie:
         return (AppColors.white(0.7), 'EMPATE');
       case PlayResult.training:
-        return (AppColors.accent, 'ENTREN.');
+        return (AppColors.resultTraining, 'ENTREN.');
       case PlayResult.notCounted:
       case null:
         return (AppColors.white(0.45), 'S/INFO');

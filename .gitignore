@@ -43,3 +43,4 @@ Thumbs.db
 
 # Claves de R2 para subir a la VPS (no se commitean)
 .r2-oneofone.env
+__pycache__/

@@ -121,11 +121,7 @@ class _GamesScreenState extends State<GamesScreen> {
   // ── Selector Resultados / Posiciones / Pronósticos ──────────────────────
 
   Widget _viewToggle() => ScoreTabs(
-        items: const [
-          (Icons.scoreboard_outlined, 'Resultados'),
-          (Icons.format_list_numbered, 'Posiciones'),
-          (Icons.insights, 'Pronósticos'),
-        ],
+        labels: const ['Resultados', 'Posiciones', 'Pronósticos'],
         active: _view,
         onChange: _selectView,
       );
@@ -167,23 +163,49 @@ class _GamesScreenState extends State<GamesScreen> {
     }
     final out = <Widget>[];
     String? lastDay;
-    for (final g in games) {
+    for (final g in _ordered(games)) {
       final day = _dayLabel(g.date);
       if (day != lastDay) {
         out.add(Padding(
           padding: EdgeInsets.only(bottom: 8, top: lastDay == null ? 0 : 10),
-          child: Text(day.toUpperCase(),
-              style: AppText.grotesk(
-                  size: 10,
+          child: Text(day,
+              style: AppText.archivo(
+                  size: 13,
                   weight: FontWeight.w700,
-                  color: AppColors.white(0.45),
-                  letterSpacing: 0.1)),
+                  color: AppColors.white(0.7))),
         ));
         lastDay = day;
       }
       out.add(_gameCard(g));
     }
     return out;
+  }
+
+  /// Orden del listado: hoy primero, después los días que vienen (mañana,
+  /// pasado) y al final los anteriores (ayer, antes de ayer…). Dentro de hoy y
+  /// de los días que vienen, por hora; en los anteriores, el más reciente
+  /// arriba. Antes era solo por fecha descendente y los partidos de la
+  /// madrugada siguiente (hora argentina) quedaban arriba de los de hoy.
+  List<ScoreGame> _ordered(List<ScoreGame> games) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    int offset(ScoreGame g) {
+      final d = g.date;
+      if (d == null) return 9999;
+      return DateTime(d.year, d.month, d.day).difference(today).inDays;
+    }
+
+    // Hoy = 0; futuro = 1, 2…; pasado después, del más cercano al más viejo.
+    int rank(int o) => o == 0 ? 0 : (o > 0 ? o : 1000 - o);
+    final sorted = [...games];
+    sorted.sort((a, b) {
+      final ra = rank(offset(a)), rb = rank(offset(b));
+      if (ra != rb) return ra.compareTo(rb);
+      final da = a.date, db = b.date;
+      if (da == null || db == null) return 0;
+      return offset(a) < 0 ? db.compareTo(da) : da.compareTo(db);
+    });
+    return sorted;
   }
 
   /// "Hoy", "Ayer" o "Dom 02/11" (fecha local del usuario).
@@ -206,132 +228,105 @@ class _GamesScreenState extends State<GamesScreen> {
       : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   /// Color del equipo, aclarado si es tan oscuro que no se ve sobre el fondo.
-  Color _tc(ScoreTeam t, Color fallback) => readableTeamColor(t.color, fallback);
-
+  /// Partido como fila de marcador: visitante arriba, local abajo, el
+  /// marcador alineado a la derecha y el estado en una columna fija. El color
+  /// del equipo queda en su escudo; la tarjeta es plana.
   Widget _gameCard(ScoreGame g) {
-    final played = g.state != GameState.pre;
     final live = g.state == GameState.live;
-    final ac = _tc(g.away, const Color(0xFF3B82F6));
-    final hc = _tc(g.home, AppColors.accent);
+    final status = switch (g.state) {
+      GameState.post => 'Final',
+      GameState.live => g.status,
+      GameState.pre => _time(g.date),
+    };
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: PressableWidget(
-        onTap: () => _openGame(g),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppShape.rCard),
-            // Los colores de los dos equipos, apenas, de punta a punta.
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                ac.withValues(alpha: 0.22),
-                AppColors.card,
-                AppColors.card,
-                hc.withValues(alpha: 0.22),
-              ],
-              stops: const [0, 0.35, 0.65, 1],
-            ),
-            border: Border.all(
-                color: live
-                    ? const Color(0xFFEF4444).withValues(alpha: 0.6)
-                    : AppColors.white(0.05)),
-          ),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: Row(
-            children: [
-              Expanded(child: _teamSide(g.away, g, ac, alignEnd: false)),
-              SizedBox(
-                width: 92,
-                child: Column(
-                  children: [
-                    if (played)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _score(g.away, g),
-                          Text('  –  ',
-                              style: AppText.grotesk(
-                                  size: 14, color: AppColors.white(0.3))),
-                          _score(g.home, g),
-                        ],
-                      )
-                    else
-                      Text(_time(g.date),
-                          style: AppText.display(
-                              size: 24, color: AppColors.ink)),
-                    const SizedBox(height: 4),
-                    if (live)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const LiveDot(size: 6),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(g.status,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.grotesk(
-                                    size: 10,
-                                    weight: FontWeight.w800,
-                                    color: const Color(0xFFEF4444))),
-                          ),
-                        ],
-                      )
-                    else
-                      Text(
-                          g.state == GameState.post ? 'FINAL' : 'PRÓXIMO',
-                          style: AppText.grotesk(
-                              size: 9.5,
-                              weight: FontWeight.w800,
-                              color: AppColors.white(0.45),
-                              letterSpacing: 0.12)),
-                  ],
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppShape.rCard),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openGame(g),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      _teamRow(g.away, g),
+                      const SizedBox(height: 10),
+                      _teamRow(g.home, g),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(child: _teamSide(g.home, g, hc, alignEnd: true)),
-            ],
+                Container(
+                  width: 1,
+                  height: 46,
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  color: AppColors.white(0.08),
+                ),
+                SizedBox(
+                  width: 62,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (live)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              const LiveDot(size: 6),
+                              const SizedBox(width: 5),
+                              Text('En vivo',
+                                  style: AppText.grotesk(
+                                      size: 11,
+                                      weight: FontWeight.w700,
+                                      color: const Color(0xFFEF4444))),
+                            ],
+                          ),
+                        ),
+                      Text(status,
+                          maxLines: 2,
+                          style: AppText.grotesk(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: AppColors.white(live ? 0.85 : 0.6))),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: AppColors.white(0.25)),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _score(ScoreTeam t, ScoreGame g) {
+  /// Escudo, sigla, récord y puntos. Terminado el partido, el que perdió queda
+  /// atenuado (convención de cualquier marcador).
+  Widget _teamRow(ScoreTeam t, ScoreGame g) {
     final dim = g.state == GameState.post && !t.winner;
-    return Text(t.score,
-        style: AppText.display(
-            size: 26, color: dim ? AppColors.white(0.4) : AppColors.ink));
-  }
-
-  /// Escudo con halo del color del equipo + sigla y récord.
-  Widget _teamSide(ScoreTeam t, ScoreGame g, Color c, {required bool alignEnd}) {
-    final dim = g.state == GameState.post && !t.winner;
-    return Column(
+    final color = dim ? AppColors.white(0.45) : AppColors.ink;
+    return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.05),
-            boxShadow: [
-              BoxShadow(
-                  color: c.withValues(alpha: dim ? 0.1 : 0.35),
-                  blurRadius: 14),
-            ],
-          ),
-          child: Opacity(
-              opacity: dim ? 0.6 : 1, child: TeamLogo(url: t.logo, size: 34)),
-        ),
-        const SizedBox(height: 6),
+        TeamLogo(url: t.logo, size: 26),
+        const SizedBox(width: 10),
         Text(t.abbr,
             style: AppText.archivo(
-                size: 13,
-                weight: FontWeight.w900,
-                color: dim ? AppColors.white(0.5) : AppColors.ink)),
-        if (t.record.isNotEmpty)
+                size: 15, weight: FontWeight.w800, color: color)),
+        if (t.record.isNotEmpty) ...[
+          const SizedBox(width: 8),
           Text(t.record,
-              style: AppText.grotesk(size: 10, color: AppColors.white(0.4))),
+              style: AppText.grotesk(size: 12, color: AppColors.white(0.4))),
+        ],
+        const Spacer(),
+        if (g.state != GameState.pre)
+          Text(t.score,
+              style: AppText.archivo(
+                      size: 20, weight: FontWeight.w800, color: color)
+                  .copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()])),
       ],
     );
   }
@@ -355,12 +350,8 @@ class _GamesScreenState extends State<GamesScreen> {
     for (final grp in groups) {
       out.add(Padding(
         padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Text(_groupName(grp.name).toUpperCase(),
-            style: AppText.grotesk(
-                size: 10,
-                weight: FontWeight.w700,
-                color: AppColors.accent,
-                letterSpacing: 0.12)),
+        child: Text(_groupName(grp.name),
+            style: AppText.archivo(size: 15, weight: FontWeight.w800)),
       ));
       out.add(Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -745,16 +736,17 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
 }
 
 /// Selector de solapas de la sección Partidos (Resultados / Posiciones /
-/// Pronósticos, Partido / Previa). Pill con ícono en cada opción y la activa
-/// rellena en acento con halo: el subrayado anterior pasaba desapercibido.
+/// Pronósticos, Partido / Previa): control segmentado plano. La opción activa
+/// se rellena con una superficie más clara y texto pleno; sin íconos, halos
+/// ni acento (el acento queda para lo que se puede tocar como acción).
 class ScoreTabs extends StatelessWidget {
-  final List<(IconData, String)> items;
+  final List<String> labels;
   final int active;
   final ValueChanged<int> onChange;
 
   const ScoreTabs({
     super.key,
-    required this.items,
+    required this.labels,
     required this.active,
     required this.onChange,
   });
@@ -762,59 +754,38 @@ class ScoreTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      height: 42,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: AppColors.bgElev,
-        borderRadius: BorderRadius.circular(AppShape.rBtn),
-        border: Border.all(color: AppColors.white(0.12)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.white(0.08)),
       ),
       child: Row(
         children: [
-          for (var i = 0; i < items.length; i++)
+          for (var i = 0; i < labels.length; i++)
             Expanded(
               child: GestureDetector(
                 onTap: () => onChange(i),
                 behavior: HitTestBehavior.opaque,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == active ? AppColors.accent : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppShape.rChip),
-                    boxShadow: i == active
-                        ? [
-                            BoxShadow(
-                              color: AppColors.accent.withValues(alpha: 0.45),
-                              blurRadius: 14,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]
-                        : null,
+                    color: i == active ? AppColors.white(0.12) : null,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(items[i].$1,
-                          size: 16,
-                          color: i == active
-                              ? Colors.white
-                              : AppColors.white(0.55)),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          items[i].$2,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.archivo(
-                              size: 12.5,
-                              weight: FontWeight.w800,
-                              color: i == active
-                                  ? Colors.white
-                                  : AppColors.white(0.7)),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    labels[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.archivo(
+                        size: 13,
+                        weight: i == active ? FontWeight.w800 : FontWeight.w600,
+                        color: i == active
+                            ? AppColors.ink
+                            : AppColors.white(0.55)),
                   ),
                 ),
               ),

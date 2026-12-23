@@ -166,7 +166,7 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
                           awayTeam, homeTeam),
                     ],
                     const SizedBox(height: 18),
-                    _sectionLabel(atEnd ? 'LÍDERES' : 'LÍDERES HASTA ACÁ'),
+                    _sectionLabel(atEnd ? 'Líderes' : 'Líderes hasta acá'),
                     const SizedBox(height: 8),
                     _leaders(box, live!, awayColor, homeColor),
                     const SizedBox(height: 18),
@@ -207,12 +207,7 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
                 color: AppColors.white(0.6))),
       );
 
-  Widget _sectionLabel(String t) => Text(t,
-      style: AppText.grotesk(
-          size: 10,
-          weight: FontWeight.w800,
-          color: AppColors.accent,
-          letterSpacing: 0.14));
+  Widget _sectionLabel(String t) => sectionLabel(t);
 
   BoxTeam _teamFor(BoxScore box, ScoreGame g) {
     final abbr = _team == 0 ? g.away.abbr : g.home.abbr;
@@ -249,109 +244,110 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
       };
     }
 
-    Widget side(ScoreTeam t, String score, bool lead, Color c) {
-      final dim = finished && !lead;
-      return Expanded(
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
-                border: Border.all(color: c.withValues(alpha: 0.7), width: 2),
-                boxShadow: [
-                  BoxShadow(
-                      color: c.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      spreadRadius: 1),
-                ],
-              ),
-              child: GestureDetector(
-                onTap: t.id.isEmpty ? null : () => _openTeam(t.id),
-                child: TeamLogo(url: t.logo, size: 52),
-              ),
+    // Escudo + sigla + récord; tocarlo abre el equipo.
+    Widget team(ScoreTeam t, bool dim) => Expanded(
+          child: GestureDetector(
+            onTap: t.id.isEmpty ? null : () => _openTeam(t.id),
+            behavior: HitTestBehavior.opaque,
+            child: Column(
+              children: [
+                TeamLogo(url: t.logo, size: 56),
+                const SizedBox(height: 8),
+                Text(t.abbr,
+                    style: AppText.archivo(
+                        size: 15,
+                        weight: FontWeight.w800,
+                        color: dim ? AppColors.white(0.5) : AppColors.ink)),
+                if (t.record.isNotEmpty)
+                  Text(t.record,
+                      style: AppText.grotesk(
+                          size: 12, color: AppColors.white(0.45))),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(t.abbr,
-                style: AppText.archivo(
-                    size: 14,
-                    weight: FontWeight.w900,
-                    color: dim ? AppColors.white(0.5) : AppColors.ink)),
-            if (t.record.isNotEmpty)
-              Text(t.record,
-                  style:
-                      AppText.grotesk(size: 10, color: AppColors.white(0.45))),
-            const SizedBox(height: 6),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              transitionBuilder: (child, a) =>
-                  ScaleTransition(scale: a, child: child),
-              child: Text(score,
-                  key: ValueKey(score),
-                  style: AppText.display(
-                      size: 46,
-                      color: dim ? AppColors.white(0.45) : AppColors.ink)),
-            ),
-          ],
-        ),
-      );
-    }
+          ),
+        );
 
+    Widget score(String v, bool dim) => AnimatedSwitcher(
+          duration: const Duration(milliseconds: 150),
+          child: Text(v.isEmpty ? '–' : v,
+              key: ValueKey(v),
+              style: AppText.display(
+                      size: 44,
+                      color: dim ? AppColors.white(0.4) : AppColors.ink)
+                  .copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+        );
+
+    final live = g.state == GameState.live && atEnd;
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            awayColor.withValues(alpha: 0.55),
-            AppColors.bg,
-            homeColor.withValues(alpha: 0.55),
-          ],
-          stops: const [0, 0.5, 1],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        color: AppColors.bg,
+        border: Border(bottom: BorderSide(color: AppColors.white(0.08))),
       ),
       child: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 20),
-          child: Column(
-            children: [
-              Row(
+        child: Column(
+          children: [
+            // Filete con los colores de los dos equipos: la única nota de
+            // color del encabezado, y sale del dato (no es decoración libre).
+            SizedBox(
+              height: 3,
+              child: Row(
                 children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-                  ),
-                  const Spacer(),
-                  _statusPill(g, atEnd),
-                  const SizedBox(width: 12),
+                  Expanded(child: Container(color: awayColor)),
+                  Expanded(child: Container(color: homeColor)),
                 ],
               ),
-              const SizedBox(height: 4),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            Row(
+              children: [
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back, color: AppColors.ink),
+                ),
+                const Spacer(),
+                Text(widget.league.toUpperCase(),
+                    style: AppText.archivo(
+                        size: 13,
+                        weight: FontWeight.w800,
+                        color: AppColors.white(0.55))),
+                const SizedBox(width: 16),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+              child: Row(
                 children: [
-                  side(g.away, awayScore, awayWins, awayColor),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 112),
-                    child: Text('–',
-                        style: AppText.display(
-                            size: 30, color: AppColors.white(0.3))),
+                  team(g.away, finished && !awayWins),
+                  score(awayScore, finished && !awayWins),
+                  SizedBox(
+                    width: 84,
+                    child: Column(
+                      children: [
+                        if (live)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 6),
+                            child: LiveDot(),
+                          ),
+                        Text(
+                          !atEnd ? 'Repetición\n$moment' : moment,
+                          textAlign: TextAlign.center,
+                          style: AppText.grotesk(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: live
+                                  ? const Color(0xFFEF4444)
+                                  : AppColors.white(0.6)),
+                        ),
+                      ],
+                    ),
                   ),
-                  side(g.home, homeScore, homeWins, homeColor),
+                  score(homeScore, finished && !homeWins),
+                  team(g.home, finished && !homeWins),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(moment.toUpperCase(),
-                  style: AppText.grotesk(
-                      size: 11,
-                      weight: FontWeight.w800,
-                      color: AppColors.white(0.75),
-                      letterSpacing: 0.12)),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -362,41 +358,6 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
     final regular = tl?.periods ?? 4;
     if (p > regular) return 'Suplementario ${p - regular}';
     return '$p° cuarto';
-  }
-
-  Widget _statusPill(ScoreGame g, bool atEnd) {
-    final live = g.state == GameState.live && atEnd;
-    final label = !atEnd
-        ? 'REPETICIÓN'
-        : live
-            ? 'EN VIVO'
-            : g.state == GameState.post
-                ? 'FINAL'
-                : 'PRÓXIMO';
-    final color = live ? const Color(0xFFEF4444) : AppColors.white(0.85);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: color.withValues(alpha: 0.6)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (live) ...[
-            const LiveDot(),
-            const SizedBox(width: 6),
-          ],
-          Text(label,
-              style: AppText.grotesk(
-                  size: 10,
-                  weight: FontWeight.w800,
-                  color: color,
-                  letterSpacing: 0.1)),
-        ],
-      ),
-    );
   }
 
   // ── Marcador por período ────────────────────────────────────────────────
@@ -523,7 +484,7 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
         children: [
           Row(
             children: [
-              _sectionLabel('LÍNEA DE TIEMPO'),
+              _sectionLabel('Línea de tiempo'),
               const Spacer(),
               _roundBtn(
                 icon: playing ? Icons.pause : Icons.play_arrow,
@@ -686,12 +647,9 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
                 style: AppText.grotesk(
                     size: 11, weight: FontWeight.w800, color: awayColor)),
             const Spacer(),
-            Text('PROBABILIDAD DE GANAR',
+            Text('Probabilidad de ganar',
                 style: AppText.grotesk(
-                    size: 9,
-                    weight: FontWeight.w700,
-                    color: AppColors.white(0.4),
-                    letterSpacing: 0.1)),
+                    size: 11, color: AppColors.white(0.5))),
             const Spacer(),
             Text('$h% ${homeT?.abbr ?? ''}',
                 style: AppText.grotesk(
@@ -737,12 +695,7 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
           padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [c.withValues(alpha: 0.28), AppColors.card],
-            ),
-            border: Border.all(color: c.withValues(alpha: 0.35)),
+            color: AppColors.card,
           ),
           child: Column(
             children: [
@@ -995,10 +948,7 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
   // ── Solapas Partido / Previa ────────────────────────────────────────────
 
   Widget _viewTabs() => ScoreTabs(
-        items: const [
-          (Icons.timeline, 'Partido'),
-          (Icons.query_stats, 'Previa'),
-        ],
+        labels: const ['Partido', 'Previa'],
         active: _view,
         onChange: (i) => setState(() => _view = i),
       );
@@ -1017,29 +967,29 @@ class _GameDetailScreenState extends State<GameDetailScreen> {
     }
 
     if (pv.homeWinProb != null && pv.awayWinProb != null) {
-      section('PRONÓSTICO',
+      section('Pronóstico',
           _forecast(pv, g, awayColor, homeColor));
     }
     if (!pv.form.isEmpty) {
-      section('ÚLTIMOS 5 PARTIDOS', _form(pv, g, awayColor, homeColor));
+      section('Últimos 5 partidos', _form(pv, g, awayColor, homeColor));
     }
     if (pv.h2hSummary.isNotEmpty || pv.h2hGames.isNotEmpty) {
-      section('CARA A CARA ESTA TEMPORADA', _h2h(pv));
+      section('Cara a cara esta temporada', _h2h(pv));
     }
     if (pv.compare.isNotEmpty) {
       section(
           pv.compareSeason
-              ? 'COMPARATIVA · PROMEDIOS DE LA TEMPORADA'
-              : 'COMPARATIVA DEL PARTIDO',
+              ? 'Promedios de la temporada'
+              : 'El partido en números',
           _compare(pv, g, awayColor, homeColor));
     }
     if (!pv.leaders.isEmpty) {
       section(
-          pv.compareSeason ? 'LÍDERES DE LA TEMPORADA' : 'LÍDERES DEL PARTIDO',
+          pv.compareSeason ? 'Líderes de la temporada' : 'Líderes del partido',
           _seasonLeaders(pv, g, awayColor, homeColor));
     }
     if (!pv.injuries.isEmpty) {
-      section('LESIONADOS', _injuries(pv, g));
+      section('Lesionados', _injuries(pv, g));
     }
     if (out.isEmpty) return _note('Sin previa para este partido');
     return Column(

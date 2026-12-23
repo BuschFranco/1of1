@@ -39,7 +39,6 @@ import '../widgets/court_image.dart';
 import '../widgets/app_tour.dart';
 import '../widgets/permissions_modal.dart';
 import '../widgets/pop_background.dart';
-import '../widgets/pop_panel.dart';
 import '../widgets/body_fields.dart';
 import '../widgets/busy_overlay.dart';
 import '../widgets/offline_pill.dart';
@@ -253,7 +252,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               size: 30,
                               weight: FontWeight.w900,
                               letterSpacing: -0.01,
-                              shadows: AppFx.inkGlow(),
                             ),
                           ),
                           Row(
@@ -379,7 +377,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         color: AppColors.paper,
         borderRadius: BorderRadius.circular(AppShape.rBtn),
         border: Border.all(color: AppColors.line, width: 1),
-        boxShadow: AppFx.hardShadow(offset: const Offset(3, 3)),
       ),
       child: Row(
         children: [
@@ -437,7 +434,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   size: 30,
                   weight: FontWeight.w900,
                   letterSpacing: -0.01,
-                  shadows: AppFx.inkGlow(),
                 ),
               ),
               Row(
@@ -573,7 +569,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.shield_outlined, size: 18, color: AppColors.accent),
+                          Icon(Icons.shield_outlined,
+                              size: 18, color: AppColors.white(0.5)),
                           const SizedBox(width: 12),
                           Text('Insignia de Clan',
                               style: AppText.grotesk(size: 14, weight: FontWeight.w600)),
@@ -734,7 +731,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 fit: BoxFit.cover,
                 onError: (_, _) {})
             : null,
-        boxShadow: AppFx.hardShadow(offset: const Offset(2, 2)),
       ),
       child: useImage
           ? null
@@ -756,70 +752,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return framedAvatar(frameById(profile.avatarFrame), AppShape.rCard, inner);
   }
 
+  /// Tarjeta de nivel (encabeza el mazo de sesiones): plana, sin borde
+  /// blanco, sombra dura ni escudo. Fondo SÓLIDO: el mazo va detrás y no debe
+  /// transparentarse.
   Widget _levelCard() {
     final pts = context.watch<PlaySessionService>().points;
     final lvl = levelForPoints(pts);
     final start = pointsForLevel(lvl);
     final next = pointsForLevel(lvl + 1);
     final progress = ((pts - start) / (next - start)).clamp(0.0, 1.0);
-    // Fondo SÓLIDO claro (el mazo de partidos va detrás y no debe transparentarse).
-    const solid = AppColors.paper;
-    return PopPanel(
-      radius: AppShape.rCard,
-      fill: solid,
-      glow: true,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.paper,
+        borderRadius: BorderRadius.circular(AppShape.rCard),
+        border: Border.all(color: AppColors.white(0.08), width: 1),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Icon(Icons.shield, size: 20, color: AppColors.accent),
-              const SizedBox(width: 10),
               Text('Nivel $lvl',
-                  style: AppText.archivo(size: 16, weight: FontWeight.w800)),
+                  style: AppText.archivo(size: 18, weight: FontWeight.w800)),
               const Spacer(),
               Text('$pts EXP',
                   style: AppText.grotesk(
                       size: 13,
-                      weight: FontWeight.w700,
-                      color: AppColors.accent)),
+                      weight: FontWeight.w600,
+                      color: AppColors.white(0.6))),
             ],
           ),
           const SizedBox(height: 12),
-          // Barra de progreso plana: acento sólido, sin glow ni píldora.
+          // Barra fina con su fondo visible (antes el fondo no se veía y la
+          // barra parecía una píldora suelta).
           ClipRRect(
-            borderRadius: BorderRadius.circular(AppShape.rChip),
-            child: Container(
-              height: 7,
-              color: AppColors.white(0.08),
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: progress == 0 ? 0.001 : progress,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppShape.rChip),
+            borderRadius: BorderRadius.circular(3),
+            child: SizedBox(
+              height: 6,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                      child: ColoredBox(color: AppColors.white(0.1))),
+                  FractionallySizedBox(
+                    widthFactor: progress == 0 ? 0.001 : progress,
+                    heightFactor: 1,
+                    child: const ColoredBox(color: AppColors.accent),
                   ),
-                ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          // Lo que le falta al usuario va en acento: es el dato accionable de
-          // toda la card. Sin halo: a 11px un blur se lee como texto sucio.
+          const SizedBox(height: 8),
           Text.rich(
             TextSpan(
               text: 'Faltan ',
-              style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
+              style: AppText.grotesk(size: 12, color: AppColors.white(0.5)),
               children: [
                 TextSpan(
                   text: '${next - pts} EXP',
                   style: AppText.grotesk(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: AppColors.accent,
-                  ),
+                      size: 12, weight: FontWeight.w700, color: AppColors.ink),
                 ),
                 TextSpan(text: ' para el nivel ${lvl + 1}'),
               ],
@@ -906,18 +901,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Fondo de una carta/fila según el resultado: rojo si perdió, verde si ganó,
-  /// gris si empató; el resto (entrenamiento / sin info) queda azulado.
+  /// Fondo de una carta del mazo según el resultado: rojo si perdió, verde si
+  /// ganó, naranja si fue entrenamiento, gris si empató; sin info queda neutro.
   Color _resultBg(PlayResult? r) {
-    // Fondo SÓLIDO claro con un tinte suave del color de resultado sobre papel.
+    // Fondo SÓLIDO con un tinte suave del color de resultado sobre papel.
     const base = AppColors.paper;
     switch (r) {
       case PlayResult.win:
-        return Color.alphaBlend(AppColors.open.withAlpha(30), base);
+        return Color.alphaBlend(AppColors.resultWin.withAlpha(30), base);
       case PlayResult.loss:
-        return Color.alphaBlend(AppColors.accent.withAlpha(30), base);
+        return Color.alphaBlend(AppColors.resultLoss.withAlpha(30), base);
       case PlayResult.tie:
         return Color.alphaBlend(AppColors.black(0.06), base);
+      case PlayResult.training:
+        return Color.alphaBlend(AppColors.resultTraining.withAlpha(30), base);
       default:
         return base;
     }
@@ -948,14 +945,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '+${s.points}',
-            style: AppText.archivo(
-                size: 14, weight: FontWeight.w900, color: AppColors.accent),
-          ),
-          const SizedBox(width: 1),
-          Text('EXP',
-              style: AppText.grotesk(size: 10, color: AppColors.white(0.45))),
+          Text('+${s.points} EXP',
+              style: AppText.grotesk(
+                  size: 12.5,
+                  weight: FontWeight.w600,
+                  color: AppColors.white(0.65))),
         ],
       ),
     );
@@ -1062,16 +1056,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Row(
               children: [
-                Icon(icon,
-                    size: 13,
-                    color: accent ? AppColors.accent : AppColors.white(0.4)),
-                const SizedBox(width: 6),
-                Text(label.toUpperCase(),
+                Text(label,
                     style: AppText.grotesk(
-                        size: 9.5,
-                        weight: FontWeight.w700,
-                        color: AppColors.white(0.45),
-                        letterSpacing: 0.1)),
+                        size: 12,
+                        weight: FontWeight.w600,
+                        color: AppColors.white(0.55))),
                 if (onTap != null) ...[
                   const Spacer(),
                   Icon(Icons.chevron_right,
@@ -1182,14 +1171,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 14, color: AppColors.accent),
-              const SizedBox(width: 8),
               Text(title,
-                  style: AppText.grotesk(
-                      size: 11,
-                      weight: FontWeight.w700,
-                      color: AppColors.white(0.5),
-                      letterSpacing: 0.1)),
+                  style: AppText.archivo(size: 16, weight: FontWeight.w800)),
               if (afterTitle != null) ...[const SizedBox(width: 6), afterTitle],
               if (trailing != null) ...[const Spacer(), trailing],
             ],
@@ -1337,19 +1320,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 13, color: color),
-                const SizedBox(width: 6),
-                Text(label.toUpperCase(),
-                    style: AppText.grotesk(
-                        size: 9.5,
-                        weight: FontWeight.w700,
-                        color: AppColors.white(0.45),
-                        letterSpacing: 0.1)),
-              ],
-            ),
-            const SizedBox(height: 6),
+            Text(label,
+                style: AppText.grotesk(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: AppColors.white(0.55))),
+            const SizedBox(height: 4),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
@@ -1361,12 +1337,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         height: 1.0,
                         color: AppColors.ink)),
                 const SizedBox(width: 5),
-                Text(qualifier.toUpperCase(),
+                Text(qualifier,
                     style: AppText.grotesk(
-                        size: 8,
-                        weight: FontWeight.w700,
-                        color: AppColors.white(0.3),
-                        letterSpacing: 0.06)),
+                        size: 11, color: AppColors.white(0.4))),
               ],
             ),
           ],
@@ -1448,7 +1421,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           _cardHeader(
             Icons.favorite,
-            'ESTADO',
+            'Estado',
             'Todo lo que dejaste en la cancha',
             afterTitle: GestureDetector(
               onTap: () => _showHealthInfo(context),
@@ -1503,10 +1476,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Widget subTitle(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
           child: Text(t,
-              style: AppText.grotesk(
-                  size: 9.5,
-                  weight: FontWeight.w700,
-                  color: AppColors.accent,
+              style: AppText.archivo(
+                  size: 13.5,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
                   letterSpacing: 0.12)),
         );
 
@@ -1601,11 +1574,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return Expanded(
         child: Column(
           children: [
-            Text(label.toUpperCase(),
+            Text(label,
                 style: AppText.grotesk(
-                    size: 9,
-                    weight: FontWeight.w700,
-                    color: AppColors.white(0.45),
+                    size: 11.5,
+                    weight: FontWeight.w600,
+                    color: AppColors.white(0.55),
                     letterSpacing: 0.1)),
             const SizedBox(height: 4),
             Row(
@@ -1644,7 +1617,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             _cardHeader(
               Icons.sports_basketball,
-              'ESTADÍSTICAS DE JUEGO',
+              'Estadísticas de juego',
               'Tocá para ver tu evolución',
               afterTitle: GestureDetector(
                 onTap: () => _showGameStatsInfo(context),
@@ -1659,7 +1632,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (resumen.isNotEmpty) ..._gridRows(resumen),
             if (puntos.isNotEmpty) ...[
               hDiv(),
-              subTitle('PUNTOS'),
+              subTitle('Puntos'),
               ..._gridRows(puntos),
             ],
             if (fromBreakdown > 0) ...[
@@ -1668,7 +1641,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
             if (formats.isNotEmpty) ...[
               hDiv(),
-              subTitle('POR FORMATO'),
+              subTitle('Por formato'),
               const SizedBox(height: 4),
               for (final e in formats)
                 Padding(
@@ -1707,12 +1680,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
             if (tiempo.isNotEmpty) ...[
               hDiv(),
-              subTitle('TIEMPO Y CONSTANCIA'),
+              subTitle('Tiempo y constancia'),
               ..._gridRows(tiempo),
             ],
             if (tm.games > 0 || lm.games > 0) ...[
               hDiv(),
-              subTitle('ESTE MES VS. EL ANTERIOR'),
+              subTitle('Este mes contra el anterior'),
               const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
@@ -1778,11 +1751,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('DE DÓNDE VIENEN TUS PUNTOS',
+          Text('De dónde vienen tus puntos',
               style: AppText.grotesk(
-                  size: 9.5,
-                  weight: FontWeight.w700,
-                  color: AppColors.white(0.45),
+                  size: 12,
+                  weight: FontWeight.w600,
+                  color: AppColors.white(0.55),
                   letterSpacing: 0.1)),
           const SizedBox(height: 10),
           ClipRRect(
@@ -1887,12 +1860,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
         runSpacing: 6,
         children: [
           if (hasTitle)
-            AppChip(
-              label: profile.title,
-              color: titleByName(profile.title)?.color,
-              onTap: _showUnlockedTitles,
-            ),
+            _titleTag(profile.title,
+                titleByName(profile.title)?.color ?? AppColors.accent),
         ],
+      ),
+    );
+  }
+
+  /// Título equipado: etiqueta plana con un tinte de su color de rareza.
+  /// Tocarla abre los títulos desbloqueados.
+  Widget _titleTag(String title, Color color) {
+    final light = HSLColor.fromColor(color);
+    final fg = light.lightness < 0.6 ? light.withLightness(0.72).toColor() : color;
+    return GestureDetector(
+      onTap: _showUnlockedTitles,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(title,
+            style: AppText.grotesk(
+                size: 12.5, weight: FontWeight.w700, color: fg)),
       ),
     );
   }
@@ -2341,13 +2331,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   (Color, String) _resultStyle(PlayResult? r) {
     switch (r) {
       case PlayResult.win:
-        return (AppColors.open, 'VICTORIA');
+        return (AppColors.resultWin, 'VICTORIA');
       case PlayResult.loss:
-        return (AppColors.accentDark, 'DERROTA');
+        return (AppColors.resultLoss, 'DERROTA');
       case PlayResult.tie:
         return (AppColors.white(0.7), 'EMPATE');
       case PlayResult.training:
-        return (AppColors.accent, 'ENTREN.');
+        return (AppColors.resultTraining, 'ENTREN.');
       case PlayResult.notCounted:
       case null:
         return (AppColors.white(0.45), 'S/INFO');
