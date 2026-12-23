@@ -789,7 +789,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       if (s.maxHr != null && s.maxHr! > 0) ('Pulso máximo', '${s.maxHr} bpm'),
       // Minutos en zona alta (≥70% del máximo): cuánto jugaste fuerte.
       if (intenseMinutes(s) != null)
-        ('Minutos intensos', '${intenseMinutes(s)} min'),
+        ('Minutos muy intensos', '${intenseMinutes(s)} min'),
       if (s.steps > 0) ('Pasos', '${s.steps}'),
       if (s.distance > 0)
         (
@@ -1668,7 +1668,7 @@ class _ShareCard extends StatelessWidget {
                   _shareMiniStat(Icons.directions_walk, '${s.steps} pasos'),
                 if (intenseMinutes(s) != null)
                   _shareMiniStat(Icons.local_fire_department_outlined,
-                      '${intenseMinutes(s)} min intensos'),
+                      '${intenseMinutes(s)} min muy intensos'),
                 if (s.maxHr != null && s.maxHr! > 0)
                   _shareMiniStat(Icons.monitor_heart, '${s.maxHr} bpm máx'),
                 if (s.distance > 0)

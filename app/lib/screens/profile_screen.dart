@@ -1228,7 +1228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             item('Qué es',
                 'Todo lo que dejás en la cancha: pulso, calorías, pasos y distancia de cada sesión. Así ves cuánto laburaste de verdad.'),
-            item('Minutos intensos',
+            item('Minutos muy intensos',
                 'Una sesión incluye esperas y descansos entre partidos. Por eso, en vez de un pulso promedio (que los descansos bajan), contamos los minutos que estuviste por encima del 70% de tu pulso máximo: es lo que realmente jugaste fuerte. Tu máximo de referencia sale de tu edad.'),
             item('Jugá con tu reloj o banda',
                 'Para medir tu estado necesitás jugar con el reloj o la banda puesta y darle permiso de lectura en Health Connect. Sin wearable no hay datos. Tip: ponelo en modo Básquet y salen mucho más fieles.'),
