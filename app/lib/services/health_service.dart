@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:health/health.dart';
+import '../data/play_detection.dart';
 
 /// Métricas de salud agregadas para un partido (leídas del wearable vía
 /// Health Connect / HealthKit). [calories] son calorías activas quemadas;
@@ -41,6 +43,9 @@ class HealthMetrics {
   /// True si [calories] se estimaron desde el pulso del reloj (no las midió).
   final bool caloriesEstimated;
 
+  /// Tramos de juego y de pausa detectados desde el pulso (null sin datos).
+  final PlayDetection? play;
+
   const HealthMetrics({
     this.calories = 0,
     this.avgHr,
@@ -56,6 +61,7 @@ class HealthMetrics {
     this.respiratoryRate,
     this.speed,
     this.caloriesEstimated = false,
+    this.play,
   });
 
   /// ¿Hay algo que valga la pena registrar? (sin wearable suele venir todo en 0)
@@ -234,6 +240,49 @@ class HealthService {
     return '\n    ↳ de ${hhmm(min)} a ${hhmm(max)}';
   }
 
+  /// Pulso de la sesión en bloques de 10 min (mín · prom · máx y cantidad de
+  /// mediciones), más el hueco típico entre mediciones. Sirve para ver si el
+  /// reloj midió DURANTE el juego o solo en las pausas: un promedio bajo con
+  /// un máximo alto suele ser eso.
+  String _hrTimeline(List<HealthDataPoint> pts, DateTime start, DateTime end) {
+    final sorted = [...pts]..sort((a, b) => a.dateFrom.compareTo(b.dateFrom));
+    final sb = StringBuffer();
+    String hhmm(DateTime d) =>
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    // Hueco típico (mediana) entre mediciones seguidas.
+    final gaps = <int>[
+      for (var i = 1; i < sorted.length; i++)
+        sorted[i].dateFrom.difference(sorted[i - 1].dateFrom).inSeconds,
+    ]..sort();
+    if (gaps.isNotEmpty) {
+      final med = gaps[gaps.length ~/ 2];
+      sb.writeln('    ↳ una medición cada ~'
+          '${med >= 60 ? '${(med / 60).toStringAsFixed(1)} min' : '$med s'}'
+          '${med > 60 ? ' (sin entrenamiento iniciado en el reloj)' : ''}');
+    }
+    var from = start;
+    while (from.isBefore(end)) {
+      final to = from.add(const Duration(minutes: 10));
+      final vals = [
+        for (final p in sorted)
+          if (!p.dateFrom.isBefore(from) &&
+              p.dateFrom.isBefore(to) &&
+              p.value is NumericHealthValue)
+            (p.value as NumericHealthValue).numericValue.toDouble(),
+      ];
+      if (vals.isEmpty) {
+        sb.writeln('    ${hhmm(from)}  sin mediciones');
+      } else {
+        final mn = vals.reduce((a, b) => a < b ? a : b).round();
+        final mx = vals.reduce((a, b) => a > b ? a : b).round();
+        final av = (vals.reduce((a, b) => a + b) / vals.length).round();
+        sb.writeln('    ${hhmm(from)}  $mn · $av · $mx bpm (${vals.length})');
+      }
+      from = to;
+    }
+    return sb.toString();
+  }
+
   /// Diagnóstico legible de por qué un partido no trae datos de salud.
   ///
   /// Con [from]/[to] analiza la ventana EXACTA de un partido; sin ellos, las
@@ -348,6 +397,9 @@ class HealthService {
         // El desglose por origen es LO importante de todo el diagnóstico.
         sb.writeln('${t.name} ($permLabel): ${usados.length} muestras$agg'
             '${_porOrigen(clean, t)}${_rango(clean)}');
+        if (t == HealthDataType.HEART_RATE && usados.isNotEmpty) {
+          sb.write(_hrTimeline(usados, start, end));
+        }
       } catch (e) {
         sb.writeln('${t.name} ($permLabel): ERROR → $e');
       }
@@ -559,6 +611,7 @@ class HealthService {
     int? avgHr;
     int? maxHr;
     List<int>? hrZones;
+    PlayDetection? play;
     if (hrs.isNotEmpty) {
       // Ordenar por fecha ANTES de calcular zonas: Health Connect no garantiza
       // el orden y, mezclando dos orígenes, los deltas entre muestras salían
@@ -567,9 +620,27 @@ class HealthService {
         ..sort((a, b) => hrTimestamps[a].compareTo(hrTimestamps[b]));
       final hrsOrd = [for (final i in idx) hrs[i]];
       final tsOrd = [for (final i in idx) hrTimestamps[i]];
-      avgHr = (hrsOrd.reduce((a, b) => a + b) / hrsOrd.length).round();
       maxHr = hrsOrd.reduce((a, b) => a > b ? a : b).round();
-      hrZones = _computeHrZones(hrsOrd, tsOrd, maxHrRef ?? maxHr);
+      final spans = hrSpans(hrsOrd, tsOrd, start, end);
+      // Promedio ponderado por TIEMPO: con el reloj fuera de modo ejercicio las
+      // muestras llegan cada varios minutos y no parejas; el promedio simple
+      // de las muestras subestimaba (o sobreestimaba) según dónde cayeran.
+      final secs = spans.fold<int>(0, (a, s) => a + s.seconds);
+      avgHr = secs > 0
+          ? (spans.fold<double>(0, (a, s) => a + s.hr * s.seconds) / secs)
+              .round()
+          : (hrsOrd.reduce((a, b) => a + b) / hrsOrd.length).round();
+      hrZones = zonesFromSpans(spans, maxHrRef ?? maxHr);
+      // Juego vs. pausa: con el pulso en reposo del reloj si lo hay, y el
+      // máximo de referencia del usuario (220 − edad) o 190 si no se sabe.
+      play = detectPlay(
+        hrs: hrsOrd,
+        ts: tsOrd,
+        start: start,
+        end: end,
+        restHr: _promedio(restingHrs)?.round(),
+        maxHr: maxHrRef ?? 190,
+      );
     }
 
     // 3) La sesión manda para calorías/distancia (coincide con lo que muestra
@@ -587,7 +658,7 @@ class HealthService {
     // Sin calorías del reloj pero con su pulso: se estiman desde el pulso.
     final estimatedCal = measuredCal > 0 || hrs.isEmpty
         ? 0.0
-        : _kcalFromHr(hrs, hrTimestamps, body, start, end);
+        : kcalFromSpans(_sortedSpans(hrs, hrTimestamps, start, end), body);
     return HealthMetrics(
       calories: measuredCal > 0 ? measuredCal : estimatedCal,
       caloriesEstimated: measuredCal <= 0 && estimatedCal > 0,
@@ -603,18 +674,65 @@ class HealthService {
       hrv: _promedio(hrvs)?.round(),
       respiratoryRate: _promedio(resps)?.round(),
       speed: _promedio(speeds),
+      play: play,
     );
   }
 
-  /// Calorías estimadas desde el pulso (Keytel et al., 2005), la fórmula que
-  /// usan los relojes cuando no hay un ejercicio grabado. Cada muestra cuenta
-  /// por el tiempo hasta la siguiente (tope 5 min, como las zonas) y solo
-  /// dentro de la sesión. Debajo de 90 bpm no se cuenta: la fórmula no vale en
-  /// reposo y así las esperas entre partidos no suman.
-  static double _kcalFromHr(List<double> hrs, List<DateTime> ts,
-      BodyProfile body, DateTime start, DateTime end) {
+  /// Hasta cuánto se completa el pulso entre dos muestras seguidas. Con el
+  /// reloj fuera de modo ejercicio (sin entrenamiento iniciado) las muestras
+  /// llegan cada 1-10 min: antes cada una contaba como mucho 5 min y una
+  /// sesión de 2 h con ~10 muestras daba 50 min de zonas y la mitad de las
+  /// calorías. Ahora el tramo entre dos muestras a menos de [hrFillMax] se
+  /// cuenta entero (con el promedio de ambas); un hueco más largo es reloj
+  /// apagado o sin medir, y ahí la muestra cuenta como mucho [hrLoneMax].
+  static const Duration hrFillMax = Duration(minutes: 15);
+  static const Duration hrLoneMax = Duration(minutes: 5);
+
+  static List<HrSpan> _sortedSpans(
+      List<double> hrs, List<DateTime> ts, DateTime start, DateTime end) {
     final idx = List<int>.generate(hrs.length, (i) => i)
       ..sort((a, b) => ts[a].compareTo(ts[b]));
+    return hrSpans([for (final i in idx) hrs[i]], [for (final i in idx) ts[i]],
+        start, end);
+  }
+
+  /// Tramos de tiempo con su pulso, recortados a la sesión [start]..[end].
+  /// [hrs]/[ts] tienen que venir ordenados por fecha.
+  @visibleForTesting
+  static List<HrSpan> hrSpans(
+      List<double> hrs, List<DateTime> ts, DateTime start, DateTime end) {
+    final out = <HrSpan>[];
+    for (var i = 0; i < hrs.length; i++) {
+      final t = ts[i];
+      if (t.isAfter(end)) break;
+      final hasNext = i + 1 < hrs.length && !ts[i + 1].isAfter(end);
+      DateTime to;
+      double hr;
+      if (hasNext && ts[i + 1].difference(t) <= hrFillMax) {
+        // Tramo cubierto: el pulso pasó de una muestra a la otra.
+        to = ts[i + 1];
+        hr = (hrs[i] + hrs[i + 1]) / 2;
+      } else {
+        // Muestra suelta (hueco largo o la última): cuenta un rato, no el hueco.
+        final cap = t.add(hrLoneMax);
+        final limit = hasNext ? ts[i + 1] : end;
+        to = cap.isBefore(limit) ? cap : limit;
+        hr = hrs[i];
+      }
+      final from = t.isBefore(start) ? start : t;
+      if (to.isAfter(end)) to = end;
+      final sec = to.difference(from).inSeconds;
+      if (sec > 0) out.add(HrSpan(hr, sec));
+    }
+    return out;
+  }
+
+  /// Calorías estimadas desde el pulso (Keytel et al., 2005), la fórmula que
+  /// usan los relojes cuando no hay un ejercicio grabado. Debajo de 90 bpm no
+  /// se cuenta: la fórmula no vale en reposo y así las esperas entre partidos
+  /// no suman.
+  @visibleForTesting
+  static double kcalFromSpans(List<HrSpan> spans, BodyProfile body) {
     final w = body.weightKg ?? 75.0;
     final a = (body.age ?? 30).toDouble();
     double perMin(double hr) {
@@ -629,61 +747,28 @@ class HealthService {
     }
 
     var total = 0.0;
-    for (var k = 0; k < idx.length; k++) {
-      final t = ts[idx[k]];
-      if (t.isBefore(start) || t.isAfter(end)) continue;
-      final hr = hrs[idx[k]];
-      if (hr < 90) continue;
-      final next = k + 1 < idx.length ? ts[idx[k + 1]] : end;
-      var sec = next.difference(t).inSeconds;
-      if (sec <= 0) sec = 5;
-      if (sec > 300) sec = 300;
-      total += perMin(hr) * sec / 60;
+    for (final s in spans) {
+      if (s.hr < 90) continue;
+      total += perMin(s.hr) * s.seconds / 60;
     }
     return total;
   }
 
-  /// Calcula la distribución de tiempo en zonas cardíacas a partir de las
-  /// muestras crudas y sus timestamps. Zonas por % de [maxHr] (el de referencia
+  /// Tiempo en zonas cardíacas (segundos) por % de [maxHr] (el de referencia
   /// del usuario si lo hay): Calentamiento (50-60%), Quema de grasa (60-70%),
-  /// Cardio (70-80%), Pico (80-90%), Máximo (>90%). Lo que queda por debajo del
-  /// 50% es reposo (esperas entre partidos en una sesión de juego) y no cuenta
-  /// en ninguna zona: antes inflaba "Calentamiento". Devuelve 5 enteros (seg).
-  static List<int> _computeHrZones(
-      List<double> hrs, List<DateTime> timestamps, int maxHr) {
+  /// Cardio (70-80%), Pico (80-90%), Máximo (>90%). Debajo del 50% es reposo
+  /// (esperas entre partidos) y no cuenta en ninguna zona.
+  @visibleForTesting
+  static List<int> zonesFromSpans(List<HrSpan> spans, int maxHr) {
     final zones = List.filled(5, 0);
-    if (hrs.length < 2) return zones;
-    // Estimar duración entre muestras consecutivas.
-    for (var i = 0; i < hrs.length; i++) {
-      int sec;
-      if (i < hrs.length - 1) {
-        sec = timestamps[i + 1].difference(timestamps[i]).inSeconds;
-      } else {
-        // Última muestra: usar el promedio de intervalos anteriores.
-        sec = timestamps.isNotEmpty && timestamps.length >= 2
-            ? (timestamps.last.difference(timestamps.first).inSeconds ~/
-                (timestamps.length - 1))
-            : 5;
-      }
-      // Antes, TODO hueco > 60 s se colapsaba a 5 s. Con el reloj fuera de modo
-      // ejercicio las muestras vienen cada varios minutos, así que un partido de
-      // 2 h daba ~2 min de zonas: el gráfico quedaba vacío. Ahora el hueco se
-      // respeta y solo se TOPEA, para que un reloj apagado una hora no invente
-      // tiempo que no se jugó.
-      const maxHueco = 300; // 5 min
-      if (sec <= 0) {
-        sec = 5;
-      } else if (sec > maxHueco) {
-        sec = maxHueco;
-      }
-      final pct = hrs[i] / maxHr;
+    if (maxHr <= 0) return zones;
+    for (final s in spans) {
+      final pct = s.hr / maxHr;
       if (pct < 0.5) continue; // reposo
       final zi = pct < 0.6
           ? 0
-          : (pct < 0.7
-              ? 1
-              : (pct < 0.8 ? 2 : (pct < 0.9 ? 3 : 4)));
-      zones[zi] += sec;
+          : (pct < 0.7 ? 1 : (pct < 0.8 ? 2 : (pct < 0.9 ? 3 : 4)));
+      zones[zi] += s.seconds;
     }
     return zones;
   }
@@ -696,4 +781,11 @@ class BodyProfile {
   final String? sex;
   final int? age;
   const BodyProfile({this.weightKg, this.sex, this.age});
+}
+
+/// Un tramo de la sesión con su pulso (ver [HealthService.hrSpans]).
+class HrSpan {
+  final double hr;
+  final int seconds;
+  const HrSpan(this.hr, this.seconds);
 }

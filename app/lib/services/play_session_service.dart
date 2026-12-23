@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements.dart';
 import '../data/courts.dart';
+import '../data/play_detection.dart';
 import 'analytics_service.dart';
 import 'api/api_config.dart';
 import 'cache/api_cache.dart';
@@ -2539,6 +2540,7 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
         hrv: hm?.hrv,
         respiratoryRate: hm?.respiratoryRate,
         speed: hm?.speed,
+        play: hm?.play,
       ),
     );
     if (_log.length > kMaxLocalSessions) {
@@ -2914,7 +2916,8 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
       if (merged.calories != _log[idx].calories ||
           merged.distance != _log[idx].distance ||
           merged.steps != _log[idx].steps ||
-          merged.avgHr != _log[idx].avgHr) {
+          merged.avgHr != _log[idx].avgHr ||
+          (merged.play != null && _log[idx].play == null)) {
         _log[idx] = merged;
         changed = true;
       }
@@ -3476,6 +3479,11 @@ class PlaySession {
   /// Velocidad promedio (m/s).
   final double? speed;
 
+  /// Cuándo se jugó y cuándo se paró dentro de la sesión, detectado desde el
+  /// pulso del reloj (ver `data/play_detection.dart`). Null sin pulso suficiente.
+  /// Es dato de salud: queda solo en el celu (no viaja en toSyncJson).
+  final PlayDetection? play;
+
   // ── Marcas de "esto lo calculamos nosotros" ──────────────────────────────
   // Pasada la ventana de sincronización, la app estima calorías y distancia a
   // partir de los pasos (con un peso FIJO de 70 kg). Sin estas marcas se
@@ -3565,6 +3573,7 @@ class PlaySession {
     this.hrv,
     this.respiratoryRate,
     this.speed,
+    this.play,
     this.caloriesEstimated = false,
     this.distanceEstimated = false,
   });
@@ -3718,6 +3727,7 @@ class PlaySession {
     int? hrv,
     int? respiratoryRate,
     double? speed,
+    PlayDetection? play,
     bool caloriesEstimated = false,
     bool distanceEstimated = false,
   }) =>
@@ -3751,6 +3761,7 @@ class PlaySession {
         hrv: hrv,
         respiratoryRate: respiratoryRate,
         speed: speed,
+        play: play,
         caloriesEstimated: caloriesEstimated,
         distanceEstimated: distanceEstimated,
       );
@@ -3802,6 +3813,7 @@ class PlaySession {
         hrv: hrv ?? hm.hrv,
         respiratoryRate: respiratoryRate ?? hm.respiratoryRate,
         speed: speed ?? hm.speed,
+        play: hm.play ?? play,
         // Si llegó el dato REAL, se limpia la marca de estimado: si no, un buen
         // dato quedaría rotulado como inventado para siempre.
         // Se conserva lo medido; si se toma lo nuevo, vale su propio flag
@@ -3846,6 +3858,7 @@ class PlaySession {
         hrv: hrv,
         respiratoryRate: respiratoryRate,
         speed: speed,
+        play: play,
         // Un valor no nulo acá es, por definición, una estimación.
         caloriesEstimated: caloriesEstimated || calories != null,
         distanceEstimated: distanceEstimated || distance != null,
@@ -3883,6 +3896,7 @@ class PlaySession {
         hrv: hrv,
         respiratoryRate: respiratoryRate,
         speed: speed,
+        play: play,
         caloriesEstimated: caloriesEstimated,
         distanceEstimated: distanceEstimated,
       );
@@ -3980,6 +3994,7 @@ class PlaySession {
         if (hrv != null) 'hrv': hrv,
         if (respiratoryRate != null) 'resp': respiratoryRate,
         if (speed != null) 'speed': speed,
+        if (play != null) 'play': play!.toJson(),
         if (caloriesEstimated) 'calEst': true,
         if (distanceEstimated) 'distEst': true,
       };
@@ -4023,6 +4038,7 @@ class PlaySession {
         hrv: (j['hrv'] as num?)?.toInt(),
         respiratoryRate: (j['resp'] as num?)?.toInt(),
         speed: (j['speed'] as num?)?.toDouble(),
+        play: PlayDetection.fromJson(j['play']),
         caloriesEstimated: (j['calEst'] as bool?) ?? false,
         distanceEstimated: (j['distEst'] as bool?) ?? false,
       );
