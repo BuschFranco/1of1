@@ -6,7 +6,7 @@ import '../services/analytics_service.dart';
 import '../services/cache/api_cache.dart';
 import '../services/scores_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_chip.dart';
+import '../widgets/league_chips.dart';
 import '../widgets/pressable_widget.dart';
 import 'game_detail_screen.dart';
 import 'team_screen.dart';
@@ -92,26 +92,14 @@ class _GamesScreenState extends State<GamesScreen> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(20, widget.topPadding, 20, 160),
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AppChip(
-                label: 'NBA',
-                active: _league == ScoresService.nba,
-                onTap: () => _selectLeague(ScoresService.nba),
-              ),
-              AppChip(
-                label: 'WNBA',
-                active: _league == ScoresService.wnba,
-                onTap: () => _selectLeague(ScoresService.wnba),
-              ),
-              AppChip(
-                label: 'Liga Nacional',
-                active: _league == ScoresService.lnb,
-                onTap: () => _selectLeague(ScoresService.lnb),
-              ),
+          LeagueChips(
+            options: const [
+              LeagueOption.nba,
+              LeagueOption.wnba,
+              LeagueOption.lnb,
             ],
+            active: _league,
+            onChange: _selectLeague,
           ),
           const SizedBox(height: 14),
           if (!_hasData)
@@ -513,7 +501,10 @@ class _GamesScreenState extends State<GamesScreen> {
     final rows = ApiCache.peek<List<PowerRow>>(_powerKey) ?? const [];
     if (_loading && rows.isEmpty) return [_spinner()];
     if (rows.isEmpty) {
-      return [_empty(Icons.insights_outlined, 'Sin pronósticos por ahora')];
+      return [
+        _empty(Icons.insights_outlined,
+            'Sin pronósticos por ahora.\nVuelven cuando arranque la temporada.')
+      ];
     }
     final head = AppText.grotesk(
         size: 9.5, weight: FontWeight.w700, color: AppColors.white(0.4));

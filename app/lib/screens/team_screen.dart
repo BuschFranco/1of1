@@ -341,10 +341,12 @@ class _TeamScreenState extends State<TeamScreen> {
   }
 }
 
-/// 99.98 → "99,9%"; 0.04 → "<0,1%"; 4.8 → "4,8%".
+/// Porcentaje legible: 0 → "0%", 0.04 → "<1%", 4.8 → "4,8%", 37.2 → "37%",
+/// 99.98 → ">99%", 100 → "100%". Nunca "100%" si no es seguro.
 String fmtPct(double v) {
   if (v <= 0) return '0%';
-  if (v < 0.1) return '<0,1%';
-  if (v >= 99.95) return '>99,9%';
+  if (v < 1) return '<1%';
+  if (v >= 100) return '100%';
+  if (v >= 99.5) return '>99%';
   return '${v.toStringAsFixed(v >= 10 ? 0 : 1).replaceAll('.', ',')}%';
 }

@@ -799,7 +799,12 @@ export class ScoresService {
         title: at(t, 'playoffs', 'WinTitle%'),
       }));
       rows.sort((a, b) => (a.rank || 99) - (b.rank || 99));
-      return this.store(key, rows, TTL_POWER_MS);
+      // Con la temporada terminada ESPN deja congelada la última proyección
+      // (finalistas 100% a la final y 0% de campeón): no sirve como
+      // pronóstico. Las chances de campeón de todos suman ~100% mientras la
+      // temporada está viva; si no, no se devuelve nada.
+      const titleSum = rows.reduce((a, r) => a + r.title, 0);
+      return this.store(key, titleSum >= 50 ? rows : [], TTL_POWER_MS);
     } catch (e) {
       this.log.error(`power ${league} falló: ${(e as Error)?.message ?? e}`);
       return [];

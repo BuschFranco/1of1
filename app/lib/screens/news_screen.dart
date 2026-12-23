@@ -5,7 +5,7 @@ import '../services/analytics_service.dart';
 import '../services/cache/api_cache.dart';
 import '../services/news_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_chip.dart';
+import '../widgets/league_chips.dart';
 import '../widgets/pressable_widget.dart';
 
 /// Feed de noticias de básquet, filtrable por liga. Sin props: vive dentro de
@@ -90,31 +90,15 @@ class _NewsScreenState extends State<NewsScreen> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(20, widget.topPadding, 20, 160),
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AppChip(
-                label: 'Liga Nacional',
-                active: _league == NewsService.lnb,
-                onTap: () => _selectLeague(NewsService.lnb),
-              ),
-              AppChip(
-                label: 'NBA',
-                active: _league == NewsService.nba,
-                onTap: () => _selectLeague(NewsService.nba),
-              ),
-              AppChip(
-                label: 'WNBA',
-                active: _league == NewsService.wnba,
-                onTap: () => _selectLeague(NewsService.wnba),
-              ),
-              AppChip(
-                label: '3x3',
-                active: _league == NewsService.threeXThree,
-                onTap: () => _selectLeague(NewsService.threeXThree),
-              ),
+          LeagueChips(
+            options: const [
+              LeagueOption.lnb,
+              LeagueOption.nba,
+              LeagueOption.wnba,
+              LeagueOption.threeXThree,
             ],
+            active: _league,
+            onChange: _selectLeague,
           ),
           const SizedBox(height: 20),
           if (_loading && cached.isEmpty)
