@@ -1326,15 +1326,12 @@ Future<bool> _radarTick() async {
     lng: near.$4,
     at: at,
   );
-  // Cuenta regresiva visible: mismo formato que el camino con la app viva.
   await NotificationsService.instance.init();
-  // Primero el aviso RUIDOSO (canal de importancia alta) y después el
-  // cronómetro persistente, que es silencioso a propósito. Sin el primero la
-  // detección funciona pero es invisible: el usuario se entera al abrir la app.
+  // Aviso con sonido (canal de importancia alta): sin él la detección funciona
+  // pero es invisible, el usuario se entera al abrir la app. Es la ÚNICA
+  // notificación de la permanencia (ver §8.1.3).
   await NotificationsService.instance
       .showArrivalAlert(near.$2, _kDwellThreshold.inMinutes);
-  await NotificationsService.instance
-      .showDwellCountdown(near.$2, _kDwellThreshold.inSeconds);
   _pingMain();
   // Llegaste a una cancha: si el ahorro está activo, avisar ANTES de que se
   // pierda el partido (todavía faltan los 6 min de permanencia).
@@ -1400,11 +1397,9 @@ Future<bool> seedDwellForCourt(String courtId) async {
     at: at,
   );
   await NotificationsService.instance.init();
-  // Mismo par que en el radar: aviso ruidoso + cronómetro silencioso.
+  // Una sola notificación, igual que en el radar.
   await NotificationsService.instance
       .showArrivalAlert(court.$1, _kDwellThreshold.inMinutes);
-  await NotificationsService.instance
-      .showDwellCountdown(court.$1, _kDwellThreshold.inSeconds);
   _pingMain();
   return true;
 }

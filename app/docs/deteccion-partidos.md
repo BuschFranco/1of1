@@ -566,6 +566,14 @@ silencioso de la app.
   foreground (`_beginDwell` → `onArrivalNotif`).
 - **`session`** (`Importance.low`) — el cronómetro persistente, sin cambios.
 
+> **Actualización (dic-2026): una sola notificación al llegar.** Se publicaban
+> las dos juntas ("Llegaste a…" y "Estás en…") con los mismos botones, y en la
+> bandeja se leían como un duplicado. Ahora queda solo `arrival`, con la hora de
+> arranque en vez de "en 6 min" (que envejecía). `showDwellCountdown` publica la
+> silenciosa **únicamente si la de llegada ya no está**: abriste la app (eso la
+> limpia) y la minimizaste antes de que arranque. Los isolates de background ya
+> no la llaman.
+
 > **Trampa al tocar importancias:** Android **IGNORA** los cambios de
 > importancia sobre un canal que ya existe en el equipo. Subirle la importancia
 > a `session` no habría hecho absolutamente nada en los teléfonos que ya lo

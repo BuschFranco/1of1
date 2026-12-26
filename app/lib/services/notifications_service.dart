@@ -367,20 +367,39 @@ class NotificationsService {
     } catch (_) {/* ignorar */}
   }
 
-  /// Notificación de sesión en estado "cuenta regresiva": muestra cuánto falta
-  /// para que arranque el partido (cronómetro nativo que baja solo hasta
-  /// [endsAt]) y un botón "EMPEZAR YA". Persistente (ongoing).
-  /// Aviso PUNTUAL de que llegaste a una cancha y la detección arrancó.
-  ///
-  /// Es el gemelo ruidoso de [showDwellCountdown]: mismo momento, misma
-  /// información, pero en el canal de importancia alta para que suene, vibre y
-  /// aparezca como banner. El cronómetro persistente sigue yendo por el canal
-  /// silencioso — si los dos alertaran, el aviso se repetiría en cada refresco.
+  /// Aviso de que llegaste a una cancha y la detección arrancó. Es LA
+  /// notificación de la permanencia: suena, vibra y trae los botones. Se publica
+  /// una sola vez; [showDwellCountdown] no agrega otra mientras esté en pantalla.
   ///
   /// [minutes] son los minutos hasta que la sesión arranque sola.
-  Future<void> showArrivalAlert(String court, int minutes) async {
+  Future<void> showArrivalAlert(String court, int minutes) {
+    _arrivalAt = DateTime.now();
+    return _arrivalInFlight = _postArrival(court, minutes);
+  }
+
+  Future<void>? _arrivalInFlight;
+  DateTime? _arrivalAt;
+
+  /// Si el aviso de llegada sigue en pantalla.
+  Future<bool> _arrivalVisible() async {
+    // Se llaman uno atrás del otro al empezar la permanencia: esperar a que el
+    // de llegada termine de publicarse. Y el SO tarda un instante en listarlo,
+    // así que uno recién mostrado cuenta como visible.
+    await _arrivalInFlight;
+    final at = _arrivalAt;
+    if (at != null && DateTime.now().difference(at).inSeconds < 5) return true;
+    try {
+      final active = await _plugin.getActiveNotifications();
+      return active.any((n) => n.id == _arrivalId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _postArrival(String court, int minutes) async {
     if (!_ready) await init();
     if (!_ready) return;
+    final at = DateTime.now().add(Duration(minutes: minutes));
     try {
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -404,7 +423,11 @@ class NotificationsService {
       await _plugin.show(
         _arrivalId,
         court.isEmpty ? 'Llegaste a una cancha' : 'Llegaste a $court',
-        'Tu sesión arranca sola en $minutes min',
+        // La hora y no "en N min": el aviso queda en pantalla y los minutos
+        // se volverían falsos.
+        'Tu sesión arranca sola cerca de las '
+            '${at.hour.toString().padLeft(2, '0')}:'
+            '${at.minute.toString().padLeft(2, '0')}',
         details,
       );
     } catch (_) {/* ignorar */}
@@ -413,6 +436,7 @@ class NotificationsService {
   /// Quita el aviso de llegada. Se llama al arrancar el partido o al cortar la
   /// permanencia: a esa altura ya cumplió y quedaría colgado.
   Future<void> cancelArrival() async {
+    _arrivalAt = null;
     if (!_ready) return;
     try {
       await _plugin.cancel(_arrivalId);
@@ -445,9 +469,20 @@ class NotificationsService {
     } catch (_) {/* ignorar */}
   }
 
+  /// Versión silenciosa y persistente del aviso de llegada. Solo aparece si ese
+  /// aviso ya no está (abriste la app, que lo limpia, y la minimizaste de nuevo
+  /// antes de que arranque): así los botones no se pierden y nunca hay dos.
   Future<void> showDwellCountdown(String court, int remainingSeconds) async {
     if (!_ready) await init();
     if (!_ready) return;
+    if (await _arrivalVisible()) {
+      // Limpiar lo que haya quedado en el lugar del cronómetro (p. ej. el
+      // cierre de la sesión anterior).
+      try {
+        await _plugin.cancel(_sessionId);
+      } catch (_) {/* ignorar */}
+      return;
+    }
     // Solo un mensaje, sin contador.
     const body = 'Tu sesión de juego va a arrancar sola';
     try {
@@ -649,6 +684,7 @@ class NotificationsService {
 
   /// Quita la notificación de sesión (al volver a la app o terminar el partido).
   Future<void> cancelSession() async {
+    _arrivalAt = null;
     if (!_ready) return;
     try {
       await _plugin.cancel(_sessionId);
