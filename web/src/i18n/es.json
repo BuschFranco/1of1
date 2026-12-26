@@ -197,8 +197,8 @@
     "sections": [
       { "heading": "Desde la app (inmediato)", "body": "Abrí 1of1 → Perfil → Ajustes → Eliminar cuenta. Confirmá y tu cuenta se borra al instante, sin esperar respuesta." },
       { "heading": "Sin acceso a la app", "body": "Escribinos a contacto@buschfranco.com desde el mismo email con el que te registraste, con el asunto \"Eliminar mi cuenta\". Procesamos el pedido en un plazo de hasta 30 días y te confirmamos por mail cuando esté hecho." },
-      { "heading": "Qué se elimina", "body": "Tu perfil (nombre, handle, foto, insignia de clan), tu historial de sesiones de juego y estadísticas, tus reseñas de canchas, tus amistades, los pickups que creaste y sus chats, y los mensajes que enviaste. Los datos de salud (Health Connect) nunca salieron de tu teléfono, así que no hay nada que borrar del servidor." },
-      { "heading": "Qué puede conservarse un tiempo", "body": "Las copias de seguridad de la base de datos pueden conservar la información por un período breve antes de eliminarse por completo, y algunos registros pueden retenerse si la ley lo exige (por ejemplo, para prevenir fraude)." },
+      { "heading": "Qué se elimina", "body": "Tu perfil (nombre, handle, foto, insignia de clan), tu historial de sesiones de juego y estadísticas, tus reseñas de canchas, tus publicaciones y comentarios, tus amistades, los pickups que creaste y sus chats, y los mensajes que enviaste. Las canchas que propusiste quedan en el mapa, sin tu nombre ni tu email. Los datos de salud (Health Connect) nunca salieron de tu teléfono, así que no hay nada que borrar del servidor." },
+      { "heading": "Qué puede conservarse un tiempo", "body": "Las copias de seguridad de la base de datos pueden conservar la información hasta 90 días antes de eliminarse por completo, y algunos registros pueden retenerse si la ley lo exige (por ejemplo, para prevenir fraude)." },
       { "heading": "Cuentas de Google", "body": "Si te registraste con Google, eliminar tu cuenta de 1of1 no afecta tu cuenta de Google. Podés revisar los permisos que le diste a 1of1 desde la configuración de tu cuenta de Google." }
     ],
     "contactLabel": "Contacto",

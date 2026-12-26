@@ -44,6 +44,10 @@ class AnalyticsService {
         .catchError((_) {});
   }
 
+  /// Olvida el identificador de este celu y lo que tenía asociado. Se llama al
+  /// eliminar la cuenta.
+  static void reset() => _fa?.resetAnalyticsData().catchError((_) {});
+
   /// Eventos recomendados de GA4 (salen en sus informes estándar).
   static void login(String method) =>
       _fa?.logLogin(loginMethod: method).catchError((_) {});

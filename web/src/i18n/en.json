@@ -197,8 +197,8 @@
     "sections": [
       { "heading": "From the app (instant)", "body": "Open 1of1 → Profile → Settings → Delete account. Confirm and your account is deleted right away, no waiting." },
       { "heading": "Without access to the app", "body": "Email us at contacto@buschfranco.com from the same address you signed up with, subject \"Delete my account\". We process the request within 30 days and confirm by email once it's done." },
-      { "heading": "What gets deleted", "body": "Your profile (name, handle, photo, clan badge), your play-session history and stats, your court reviews, your friendships, the pickups you created and their chats, and the messages you sent. Health data (Health Connect) never left your phone, so there's nothing to delete on the server." },
-      { "heading": "What may be kept briefly", "body": "Database backups may retain the information for a short period before being fully purged, and some records may be kept if required by law (e.g. fraud prevention)." },
+      { "heading": "What gets deleted", "body": "Your profile (name, handle, photo, clan badge), your play-session history and stats, your court reviews, your posts and comments, your friendships, the pickups you created and their chats, and the messages you sent. Courts you suggested stay on the map, without your name or email. Health data (Health Connect) never left your phone, so there's nothing to delete on the server." },
+      { "heading": "What may be kept briefly", "body": "Database backups may retain the information for up to 90 days before being fully purged, and some records may be kept if required by law (e.g. fraud prevention)." },
       { "heading": "Google accounts", "body": "If you signed up with Google, deleting your 1of1 account doesn't affect your Google account. You can review the permissions you granted to 1of1 from your Google Account settings." }
     ],
     "contactLabel": "Contact",

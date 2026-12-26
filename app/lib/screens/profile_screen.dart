@@ -2750,7 +2750,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  /// Confirmación fuerte + borrado real de la cuenta y sus datos en Notion.
+  /// Confirmación fuerte + borrado real de la cuenta y sus datos.
   Future<void> _confirmDeleteAccount(BuildContext context) async {
     if (!requireOnline(context)) return;
     final ok = await showDialog<bool>(
@@ -2760,8 +2760,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: Text('Eliminar cuenta',
             style: AppText.archivo(size: 18, weight: FontWeight.w800)),
         content: Text(
-          'Esto borra tu perfil, tu historial de juego, tus reseñas y tus '
-          'amigos de forma permanente. No se puede deshacer.',
+          'Esto borra de forma permanente tu perfil, tu historial y datos de '
+          'salud, tus reseñas, publicaciones, mensajes, amigos y los pickups '
+          'que creaste. No se puede deshacer.',
           style: AppText.grotesk(size: 13, color: AppColors.white(0.7)),
         ),
         actions: [
@@ -2790,7 +2791,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final session = context.read<Session>();
 
-    // Loader modal mientras se archivan las páginas en Notion.
+    // Loader modal mientras el servidor borra.
     nav.push(
       DialogRoute<void>(
         context: context,
@@ -2811,8 +2812,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Se cerró tu sesión, pero algunos datos podrían no haberse '
-            'borrado. Escribinos a $kSupportEmail.',
+            'No se pudo eliminar la cuenta: $err Si sigue pasando, escribinos '
+            'a $kSupportEmail.',
             style: AppText.grotesk(size: 13),
           ),
         ),

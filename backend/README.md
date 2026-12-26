@@ -62,7 +62,7 @@ Todos protegidos con `Authorization: Bearer <jwt>` salvo los de `/auth`.
 | `PATCH /me` | `Partial<Profile>` (flush de stats/clan/título/privacidad; `Adm` NO es escribible) | `Profile` |
 | `POST /me/handle` | `{handle}` (valida formato + unicidad) | `Profile` |
 | `PATCH /me/presence` | `{playing, courtId?, since?}` | `Profile` |
-| `DELETE /me` | — | `{ok, archived}` — archiva matches/historial/listas/reseñas/amistades/pickups/perfil/usuario (requisito de tiendas) |
+| `DELETE /me` | — | `{ok, deleted}` — BORRA (no archiva) usuario, perfil, historial, reseñas, publicaciones, comentarios, likes, amistades, mensajes y pickups creados con su chat. Las canchas propuestas quedan sin autor. Los JWT de la cuenta dejan de servir |
 
 ### Perfiles públicos
 
@@ -144,7 +144,7 @@ que no esté permitido. No toca `matches` (los rankings leen de ahí).
 `data` de una sesión admite solo: `courtId`, `courtName`, `seconds`, `result`,
 `points`, `uPts`, `u3`, `u2`, `uFT`, `nMatches`, `nTrainings`, `nWins`, `gamePts[]`,
 `gameFmt[]`, `hidden[]` (los mismos que `PlaySession.toSyncJson` en la app). Los
-emails se guardan en minúsculas y `DELETE /me` archiva ambas tablas.
+emails se guardan en minúsculas y `DELETE /me` las borra.
 
 ### Rankings y clanes
 

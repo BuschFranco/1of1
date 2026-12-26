@@ -11,103 +11,106 @@ import {
   profilePatchToData,
   profileWire,
 } from '../domain/wire';
+import { Prisma } from '@prisma/client';
+import { JwtStrategy } from '../auth/jwt.strategy';
 import { PrismaService } from '../prisma/prisma.module';
 
 @Injectable()
 export class ProfilesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Borra (archiva) la cuenta y sus datos, en el mismo orden de siempre:
-   * matches → historial → reviews → friends → pickups (+chats) → perfil → usuario.
-   * Borrado lógico (archived=true); devuelve el conteo por tabla. */
+  /** Borra DE VERDAD la cuenta y sus datos (hasta dic-2026 solo los archivaba,
+   * y la política promete borrarlos). Todo o nada, en una transacción.
+   *
+   * SQL crudo con `lower(col) = e` y NO `mode: 'insensitive'` de Prisma: ese
+   * modo usa ILIKE, donde el `_` de un email es comodín — borrar `ana_b@x.com`
+   * se llevaría también a `anaxb@x.com`.
+   *
+   * Las canchas que propuso quedan en el mapa, sin su nombre ni su email. Las
+   * copias de seguridad vencen solas (90 días). */
   async deleteAccount(
     email: string,
     profileId: string,
     userId: string,
-  ): Promise<{ ok: boolean; archived: Record<string, number> }> {
+  ): Promise<{ ok: boolean; deleted: Record<string, number> }> {
     const e = email.trim().toLowerCase();
-    const archived: Record<string, number> = {};
+    if (!e) throw new BadRequestException('Cuenta sin email.');
 
-    const res = await this.prisma.$transaction(async (tx) => {
-      const out: Record<string, number> = {};
-      out.matches = (
-        await tx.match.updateMany({
-          where: { email: e, archived: false },
-          data: { archived: true },
-        })
-      ).count;
-      // Respaldo del historial y listas del usuario (play_sessions / user_data).
-      out.playSessions = (
-        await tx.playSession.updateMany({
-          where: { email: e, archived: false },
-          data: { archived: true },
-        })
-      ).count;
-      out.userData = (
-        await tx.userData.updateMany({
-          where: { email: e, archived: false },
-          data: { archived: true },
-        })
-      ).count;
-      out.reviews = (
-        await tx.review.updateMany({
-          where: { userEmail: e, archived: false },
-          data: { archived: true },
-        })
-      ).count;
-      out.friends = (
-        await tx.friend.updateMany({
-          where: { ownerEmail: e, archived: false },
-          data: { archived: true },
-        })
-      ).count;
-
-      // Pickups creados por el usuario + sus chats asociados.
-      const pickups = await tx.pickup.findMany({
-        where: { createdBy: e, archived: false },
-        select: { id: true },
-      });
-      const pickupIds = pickups.map((p) => p.id);
-      if (pickupIds.length > 0) {
-        await tx.chat.updateMany({
-          where: { pickupId: { in: pickupIds }, archived: false },
-          data: { archived: true },
-        });
-        await tx.pickup.updateMany({
-          where: { id: { in: pickupIds } },
-          data: { archived: true },
-        });
-      }
-      out.pickups = pickupIds.length;
-
-      // Mensajes: los de sus pickups Y los que escribió en pickups ajenos.
-      out.messages = (
-        await tx.message.updateMany({
-          where: {
-            archived: false,
-            OR: [{ email: e }, ...(pickupIds.length ? [{ pickupId: { in: pickupIds } }] : [])],
-          },
-          data: { archived: true },
-        })
-      ).count;
-
-      out.profile = (
-        await tx.profile.updateMany({
+    const deleted = await this.prisma.$transaction(
+      async (tx) => {
+        const profile = await tx.profile.findUnique({
           where: { id: profileId },
-          data: { archived: true },
-        })
-      ).count;
-      out.user = (
-        await tx.user.updateMany({
-          where: { id: userId },
-          data: { archived: true },
-        })
-      ).count;
-      return out;
-    });
+          select: { handle: true },
+        });
+        const handle = (profile?.handle ?? '').trim().toLowerCase();
+        const out: Record<string, number> = {};
 
-    Object.assign(archived, res);
-    return { ok: true, archived };
+        // Pickups que creó: se van con su chat y todos sus mensajes.
+        const mine = Prisma.sql`SELECT id FROM pickups WHERE lower(created_by) = ${e}`;
+        out.messages = await tx.$executeRaw`
+          DELETE FROM messages WHERE lower(email) = ${e} OR pickup_id IN (${mine})`;
+        await tx.$executeRaw`
+          DELETE FROM chats WHERE lower(created_by) = ${e} OR pickup_id IN (${mine})`;
+        out.pickups = await tx.$executeRaw`
+          DELETE FROM pickups WHERE lower(created_by) = ${e}`;
+        // Pickups ajenos: sale de las listas de jugadores.
+        await tx.$executeRaw`
+          UPDATE pickups SET
+            team_a_members = ARRAY(SELECT m FROM unnest(team_a_members) m WHERE lower(m) <> ${e}),
+            team_b_members = ARRAY(SELECT m FROM unnest(team_b_members) m WHERE lower(m) <> ${e}),
+            accepted_members = ARRAY(SELECT m FROM unnest(accepted_members) m WHERE lower(m) <> ${e}),
+            declined_members = ARRAY(SELECT m FROM unnest(declined_members) m WHERE lower(m) <> ${e})
+          WHERE EXISTS (
+            SELECT 1 FROM unnest(team_a_members || team_b_members || accepted_members || declined_members) m
+            WHERE lower(m) = ${e})`;
+
+        // Publicaciones y comentarios, con los likes que cuelgan de ellos.
+        const posts = Prisma.sql`SELECT id FROM court_posts WHERE lower(user_email) = ${e}`;
+        const comments = Prisma.sql`
+          SELECT id FROM post_comments WHERE lower(user_email) = ${e} OR post_id IN (${posts})`;
+        await tx.$executeRaw`
+          DELETE FROM comment_likes WHERE lower(user_email) = ${e} OR comment_id IN (${comments})`;
+        await tx.$executeRaw`
+          DELETE FROM post_likes WHERE lower(user_email) = ${e} OR post_id IN (${posts})`;
+        out.comments = await tx.$executeRaw`
+          DELETE FROM post_comments WHERE lower(user_email) = ${e} OR post_id IN (${posts})`;
+        out.posts = await tx.$executeRaw`
+          DELETE FROM court_posts WHERE lower(user_email) = ${e}`;
+        out.reviews = await tx.$executeRaw`
+          DELETE FROM reviews WHERE lower(user_email) = ${e}`;
+
+        // Historial, respaldo y amistades (en los dos sentidos).
+        out.matches = await tx.$executeRaw`DELETE FROM matches WHERE lower(email) = ${e}`;
+        out.playSessions = await tx.$executeRaw`
+          DELETE FROM play_sessions WHERE lower(email) = ${e}`;
+        out.userData = await tx.$executeRaw`DELETE FROM user_data WHERE lower(email) = ${e}`;
+        out.friends = await tx.$executeRaw`
+          DELETE FROM friends WHERE lower(owner_email) = ${e} OR lower(friend_email) = ${e}
+            OR (friend_email = '' AND ${handle} <> '' AND lower(friend_handle) = ${handle})`;
+        // Su email en las listas de bloqueados de otros.
+        await tx.$executeRaw`
+          UPDATE user_data SET data = data - ${e}
+          WHERE kind = 'blocked' AND jsonb_typeof(data) = 'array' AND jsonb_exists(data, ${e})`;
+
+        // Canchas que propuso: son de la comunidad, quedan sin autor.
+        out.courtsKept = await tx.$executeRaw`
+          UPDATE courts SET created_by = '', created_by_clan = '', created_by_email = ''
+          WHERE lower(created_by_email) = ${e}
+            OR (created_by_email = '' AND ${handle} <> '' AND lower(created_by) = ${handle})`;
+
+        out.profile = await tx.$executeRaw`
+          DELETE FROM profiles WHERE id = ${profileId} OR lower(user_email) = ${e}`;
+        out.user = await tx.$executeRaw`
+          DELETE FROM users WHERE id = ${userId} OR lower(email) = ${e}`;
+        return out;
+      },
+      { timeout: 20_000 },
+    );
+
+    // El JWT dura 30 días: que otro celu con esta cuenta no pueda seguir
+    // escribiendo (volvería a subir el historial recién borrado).
+    JwtStrategy.forget(userId);
+    return { ok: true, deleted };
   }
 
   async getById(profileId: string): Promise<Profile> {

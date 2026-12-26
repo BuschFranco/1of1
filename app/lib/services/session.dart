@@ -708,8 +708,9 @@ class Session extends ChangeNotifier {
 
   /// Elimina la cuenta y todos los datos personales del usuario (derecho de
   /// supresión — Ley 25.326 art. 16 / CCPA; requisito de tiendas). El backend
-  /// archiva usuario, perfil, partidos, reseñas, amistades y pickups creados.
-  /// Luego limpia la sesión local (aunque el server haya devuelto error parcial).
+  /// elimina usuario, perfil, historial, reseñas, publicaciones, amistades,
+  /// mensajes y pickups creados. Con eso confirmado, borra también lo guardado
+  /// en el celu, incluida la salud (que nunca se subió).
   Future<String?> deleteAccount() async {
     final prof = _profile;
     final email = _email;
@@ -737,6 +738,14 @@ class Session extends ChangeNotifier {
     await prefs.remove(_kLocalPosition);
     await prefs.remove(_kProfileBg);
     await prefs.remove(_kDefaultTab);
+    // Todo lo de esta cuenta en el celu (`base::email`): historial con salud,
+    // rachas, colas pendientes, flags. Si no, volvería al registrarse de nuevo
+    // con el mismo email.
+    final suffix = '::${email.trim().toLowerCase()}';
+    for (final k in prefs.getKeys().where((k) => k.endsWith(suffix)).toList()) {
+      await prefs.remove(k);
+    }
+    AnalyticsService.reset();
     _profile = null;
     _email = null;
     _localPosition = '';
