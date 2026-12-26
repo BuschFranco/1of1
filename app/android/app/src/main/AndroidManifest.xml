@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -11,9 +12,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Geofencing: re-registrar las zonas de canchas tras reiniciar el equipo. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Alarmas exactas: arranque/cierre automático del partido en segundo plano. -->
+    <!-- Alarmas exactas: arranque/cierre automático del partido en segundo plano.
+         En Android 14+ viene apagado y lo activa el usuario (modal de permisos). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <!-- NO volver a pedirlo: Google Play lo reserva para apps de alarma o
+         calendario. `remove` evita que lo cuele una dependencia.
+         Ver docs/deteccion-partidos.md §8.6. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"
+        tools:node="remove"/>
     <!-- Exención de optimización de batería: sin ella, Samsung/One UI congela o
          mata el proceso (y el foreground service) en pleno partido. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>

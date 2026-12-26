@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/courts.dart' show courtOpenAt, nowMinutesOfDay;
 import 'api/api_client.dart';
+import 'alarm_log.dart';
 import 'api/api_config.dart';
 import 'notifications_service.dart';
 
@@ -80,7 +81,11 @@ const String kLastBgFixKey = 'last_bg_fix_millis';
 /// (`checkPermissions`, que sí tiene el canal con la Activity) para que los
 /// isolates de background puedan decidir sin poder consultarlo ellos mismos.
 /// Clave GLOBAL, mismo criterio que `session_jwt`. Ver [_oneShotAt].
-const String kCanScheduleExactKey = 'can_schedule_exact';
+///
+/// `_v2` a propósito: el valor viejo decía "sí" gracias a `USE_EXACT_ALARM`, que
+/// ya no se pide. Reusar la clave habría hecho que, tras actualizar y sin abrir
+/// la app, el background programara exactas que el SO descarta en silencio.
+const String kCanScheduleExactKey = 'can_schedule_exact_v2';
 
 /// Momento (epoch ms) en que [_radarTick] se EJECUTÓ por última vez, haya
 /// conseguido fix o no. A diferencia de [kLastBgFixKey] (que solo se actualiza
@@ -215,13 +220,15 @@ Future<void> _oneShotAt(DateTime at, int id, Function callback) async {
   // El isolate de background no puede consultar el permiso: el canal
   // `oneofone/alarm_perm` se registra en la Activity. Por eso el isolate
   // principal deja el resultado acá (ver `AppPermissions.checkPermissions`).
-  // Ausente ⇒ asumimos que sí, que es el caso de la enorme mayoría de devices.
-  var exact = true;
+  // Ausente ⇒ inexacta: desde Android 14 el permiso viene apagado, y una exacta
+  // sin permiso no dispara NUNCA; una inexacta, a lo sumo, llega tarde.
+  var exact = false;
   try {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
-    exact = prefs.getBool(kCanScheduleExactKey) ?? true;
-  } catch (_) {/* ante la duda, exacta */}
+    exact = prefs.getBool(kCanScheduleExactKey) ?? false;
+  } catch (_) {/* ante la duda, inexacta */}
+  await logAlarmScheduled(id, at, exact: exact);
   try {
     await AndroidAlarmManager.oneShotAt(
       at,
@@ -229,9 +236,10 @@ Future<void> _oneShotAt(DateTime at, int id, Function callback) async {
       callback,
       exact: exact,
       wakeup: true,
-      // allowWhileIdle solo tiene sentido con exacta: en inexacta el SO ya
-      // agrupa el disparo con las ventanas de mantenimiento de Doze.
-      allowWhileIdle: exact,
+      // También en inexacta (`setAndAllowWhileIdle`): sin esto, con el celu
+      // quieto en el bolso la alarma espera la próxima ventana de
+      // mantenimiento de Doze, que puede tardar horas.
+      allowWhileIdle: true,
       rescheduleOnReboot: true,
     );
   } catch (_) {
@@ -241,10 +249,18 @@ Future<void> _oneShotAt(DateTime at, int id, Function callback) async {
         id,
         callback,
         wakeup: true,
+        allowWhileIdle: true,
         rescheduleOnReboot: true,
       );
     } catch (_) {/* sin alarma: quedan los caminos con la app viva */}
   }
+}
+
+/// Cancela una one-shot y lo anota: así el registro distingue "se canceló" de
+/// "nunca disparó".
+Future<void> _cancelOneShot(int id) async {
+  await AndroidAlarmManager.cancel(id);
+  await logAlarmCancelled(id);
 }
 
 // ── Programar / cancelar ────────────────────────────────────────────────────
@@ -275,13 +291,13 @@ Future<void> scheduleStartAlarm({
   // Va acá y no en los call-sites porque los tres caminos que siembran (radar,
   // geofence y foreground) pasan todos por esta función.
   await cancelDwellExitCheck();
-  await AndroidAlarmManager.cancel(kAlarmStartId);
+  await _cancelOneShot(kAlarmStartId);
   await _oneShotAt(at, kAlarmStartId, alarmStartCallback);
 }
 
 Future<void> cancelStartAlarm() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmStartId);
+  await _cancelOneShot(kAlarmStartId);
   // La permanencia se está resolviendo (arrancó, se descartó o se limpió): una
   // confirmación de salida pendiente no debe sobrevivirla. Acá adentro y no en
   // los ~8 call-sites, que son todos contextos de "el dwell terminó".
@@ -327,7 +343,7 @@ Future<void> scheduleDwellExitCheck(String courtId) async {
       'atMillis': at.millisecondsSinceEpoch,
     }),
   );
-  await AndroidAlarmManager.cancel(kAlarmDwellExitId);
+  await _cancelOneShot(kAlarmDwellExitId);
   await _oneShotAt(at, kAlarmDwellExitId, alarmDwellExitCallback);
 }
 
@@ -335,7 +351,7 @@ Future<void> scheduleDwellExitCheck(String courtId) async {
 /// resolvió por otro lado).
 Future<void> cancelDwellExitCheck() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmDwellExitId);
+  await _cancelOneShot(kAlarmDwellExitId);
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove(_kAlarmDwellExit);
 }
@@ -364,14 +380,14 @@ Future<void> scheduleEndAlarm({
       'atMillis': at.millisecondsSinceEpoch,
     }),
   );
-  await AndroidAlarmManager.cancel(kAlarmEndId);
+  await _cancelOneShot(kAlarmEndId);
   await _oneShotAt(at, kAlarmEndId, alarmEndCallback);
 
   // Aviso "se cierra pronto": alarma a [_kEndNotifLead] del cierre, para que la
   // notificación llegue aunque la app esté congelada/cerrada (el camino con la
   // app viva lo cubre el ticker, pero acá no dependemos de él).
   final warnAt = at.subtract(_kEndNotifLead);
-  await AndroidAlarmManager.cancel(kAlarmWarnId);
+  await _cancelOneShot(kAlarmWarnId);
   if (warnAt.isAfter(DateTime.now())) {
     await prefs.setString(
       _kAlarmWarn,
@@ -388,8 +404,8 @@ Future<void> scheduleEndAlarm({
 
 Future<void> cancelEndAlarm() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmEndId);
-  await AndroidAlarmManager.cancel(kAlarmWarnId);
+  await _cancelOneShot(kAlarmEndId);
+  await _cancelOneShot(kAlarmWarnId);
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove(_kAlarmEnd);
   await prefs.remove(_kAlarmWarn);
@@ -402,8 +418,8 @@ Future<void> cancelEndAlarm() async {
 /// para que la sesión activa vuelva a "jugando".
 Future<void> cancelEndAlarmOnReenter() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmEndId);
-  await AndroidAlarmManager.cancel(kAlarmWarnId);
+  await _cancelOneShot(kAlarmEndId);
+  await _cancelOneShot(kAlarmWarnId);
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
   await prefs.remove(_kAlarmEnd);
@@ -647,13 +663,13 @@ Future<void> maybeNotifyPowerSave(
 /// alarmStartCallback cuando el partido arranca en background.
 Future<void> scheduleConfirmAlarm({required DateTime at}) async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmConfirmId);
+  await _cancelOneShot(kAlarmConfirmId);
   await _oneShotAt(at, kAlarmConfirmId, alarmConfirmCallback);
 }
 
 Future<void> cancelConfirmAlarm() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmConfirmId);
+  await _cancelOneShot(kAlarmConfirmId);
 }
 
 /// Programa el descarte por falta de respuesta para [at] (+20 min de la
@@ -661,13 +677,13 @@ Future<void> cancelConfirmAlarm() async {
 /// de la pregunta (background); el cancel previo la hace idempotente.
 Future<void> scheduleConfirmTimeoutAlarm({required DateTime at}) async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmConfirmTimeoutId);
+  await _cancelOneShot(kAlarmConfirmTimeoutId);
   await _oneShotAt(at, kAlarmConfirmTimeoutId, alarmConfirmTimeoutCallback);
 }
 
 Future<void> cancelConfirmTimeoutAlarm() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmConfirmTimeoutId);
+  await _cancelOneShot(kAlarmConfirmTimeoutId);
 }
 
 /// Programa el cierre duro para [at] (tope de la hora extra tras el "SÍ"):
@@ -678,13 +694,13 @@ Future<void> scheduleHardEndAlarm({required DateTime at}) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(
       _kAlarmHardEnd, jsonEncode({'atMillis': at.millisecondsSinceEpoch}));
-  await AndroidAlarmManager.cancel(kAlarmHardEndId);
+  await _cancelOneShot(kAlarmHardEndId);
   await _oneShotAt(at, kAlarmHardEndId, alarmHardEndCallback);
 }
 
 Future<void> cancelHardEndAlarm() async {
   if (!_isAndroid) return;
-  await AndroidAlarmManager.cancel(kAlarmHardEndId);
+  await _cancelOneShot(kAlarmHardEndId);
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove(_kAlarmHardEnd);
 }
@@ -738,6 +754,7 @@ Future<void> alarmStartCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmStartId);
   final raw = prefs.getString(_kAlarmStart);
   if (raw == null) return;
   await prefs.remove(_kAlarmStart);
@@ -837,6 +854,7 @@ Future<void> alarmDwellExitCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmDwellExitId);
   final raw = prefs.getString(_kAlarmDwellExit);
   if (raw == null) return;
   await prefs.remove(_kAlarmDwellExit);
@@ -884,6 +902,7 @@ Future<void> alarmEndCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmEndId);
   final raw = prefs.getString(_kAlarmEnd);
   if (raw == null) return;
   await prefs.remove(_kAlarmEnd);
@@ -930,6 +949,7 @@ Future<void> alarmWarnCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmWarnId);
   final raw = prefs.getString(_kAlarmWarn);
   if (raw == null) return;
   await prefs.remove(_kAlarmWarn);
@@ -1006,6 +1026,7 @@ Future<void> alarmConfirmCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmConfirmId);
   // Token laxo: pregunta sobre un partido ya en curso (ver alarmEndCallback).
   if (!await hasBgSession(prefs, requireFreshToken: false)) return;
   final uk = prefs.getString(kBgUserKey) ?? '';
@@ -1043,6 +1064,7 @@ Future<void> alarmConfirmTimeoutCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmConfirmTimeoutId);
   // Token laxo: descarta un partido ya en curso (ver alarmEndCallback).
   if (!await hasBgSession(prefs, requireFreshToken: false)) return;
   final uk = prefs.getString(kBgUserKey) ?? '';
@@ -1070,8 +1092,8 @@ Future<void> alarmConfirmTimeoutCallback() async {
       }),
     );
   }
-  await AndroidAlarmManager.cancel(kAlarmEndId);
-  await AndroidAlarmManager.cancel(kAlarmWarnId);
+  await _cancelOneShot(kAlarmEndId);
+  await _cancelOneShot(kAlarmWarnId);
   await prefs.remove(_kAlarmEnd);
   await prefs.remove(_kAlarmWarn);
   await _closeActiveToPending(
@@ -1094,6 +1116,7 @@ Future<void> alarmHardEndCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
+  await logAlarmFired(kAlarmHardEndId);
   final raw = prefs.getString(_kAlarmHardEnd);
   await prefs.remove(_kAlarmHardEnd);
   // Token laxo: cierra y GUARDA un partido ya en curso (ver alarmEndCallback).

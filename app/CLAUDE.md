@@ -423,6 +423,11 @@ tokens + endpoint).
   (`play_last_session`, `play_nudge_*`) lo deja masticado el isolate principal —
   el callback NO puede parsear `play_log`. Detalle en §5.6 de
   `docs/deteccion-partidos.md`.
+- **No volver a pedir `USE_EXACT_ALARM`**: Play lo reserva para apps de alarma o
+  calendario. Las alarmas exactas dependen de `SCHEDULE_EXACT_ALARM`, que el
+  usuario puede no haber dado, así que toda one-shot va por `_oneShotAt` y se
+  cancela con `_cancelOneShot` (deciden exacta/inexacta y dejan registro, visible
+  en debug → "Diagnóstico de background"). Ver §8.6 de `docs/deteccion-partidos.md`.
 - ⚠️ **El radar de respaldo tiene que seguir siendo `AndroidAlarmManager.periodic`.**
   Convertirlo en una cadena de one-shots exactas (donde cada callback programa el
   siguiente) **ya rompió la detección en background una vez**, y el fallo es mudo:

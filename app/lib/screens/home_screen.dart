@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
@@ -21,6 +22,8 @@ import '../services/profiles_provider.dart';
 import '../services/court_owner_cache.dart';
 import '../services/session.dart';
 import 'ranking_screen.dart';
+import '../services/alarm_log.dart';
+import '../services/app_permissions.dart';
 import '../services/dev_reset.dart';
 import '../services/session_alarms.dart';
 import '../theme/app_fx.dart';
@@ -2306,19 +2309,72 @@ class _HomeScreenState extends State<HomeScreen>
   /// último fix de GPS recibido con la app minimizada (radar o stream). Permite
   /// verificar en la calle que el background funciona, sin conectar el USB.
   Future<void> _showBgDiagnostics() async {
+    final perms = await checkPermissions(); // refresca el permiso de alarmas
+    final log = await readAlarmLog();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    final last = prefs.getInt(kLastBgFixKey);
-    final perm = await Geolocator.checkPermission();
     if (!mounted) return;
-    final fix = last == null
-        ? 'sin fixes aún'
-        : 'último fix hace '
-            '${DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(last)).inMinutes} min';
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Background · permiso: ${perm.name} · $fix',
-          style: AppText.grotesk(size: 13)),
-    ));
+    final now = DateTime.now().millisecondsSinceEpoch;
+    String ago(int? ms) =>
+        ms == null ? 'nunca' : 'hace ${(now - ms) ~/ 60000} min';
+    String hhmm(int ms) {
+      final d = DateTime.fromMillisecondsSinceEpoch(ms);
+      String p(int n) => n.toString().padLeft(2, '0');
+      return '${p(d.day)}/${p(d.month)} ${p(d.hour)}:${p(d.minute)}';
+    }
+
+    const names = {
+      kAlarmStartId: 'Arranque',
+      kAlarmDwellExitId: 'Salida antes de arrancar',
+      kAlarmWarnId: 'Aviso de cierre',
+      kAlarmEndId: 'Cierre',
+      kAlarmConfirmId: '¿Seguís jugando?',
+      kAlarmConfirmTimeoutId: 'Sin respuesta',
+      kAlarmHardEndId: 'Tope de 4 h',
+    };
+    String result(AlarmLogEntry e) => switch (e.outcome(now)) {
+          AlarmOutcome.onTime => 'a tiempo',
+          AlarmOutcome.late => 'TARDE, ${e.delay!.inMinutes} min',
+          AlarmOutcome.cancelled => 'cancelada',
+          AlarmOutcome.lost => 'NO DISPARÓ',
+          AlarmOutcome.pending => 'pendiente',
+        };
+    final text = [
+      'Ubicación siempre: ${perms.background ? 'sí' : 'NO'}',
+      'Alarmas exactas: ${perms.alarm ? 'sí' : 'NO (pueden demorar)'}',
+      'Batería sin restricciones: ${perms.battery ? 'sí' : 'NO'}',
+      'Último GPS en segundo plano: ${ago(prefs.getInt(kLastBgFixKey))}',
+      'Último chequeo del radar: ${ago(prefs.getInt(kLastRadarTickKey))}',
+      '',
+      'ALARMAS (más nuevas primero)',
+      if (log.isEmpty) 'Todavía no se programó ninguna.',
+      for (final e in log.reversed)
+        '${hhmm(e.at)} · ${names[e.id] ?? e.id} · ${result(e)}'
+            '${e.exact ? '' : ' · inexacta'}',
+    ].join('\n');
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.bgElev,
+        title: Text('Diagnóstico de background',
+            style: AppText.archivo(size: 16, weight: FontWeight.w900)),
+        content: SingleChildScrollView(
+          child: Text(text, style: AppText.grotesk(size: 13, height: 1.5)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Clipboard.setData(ClipboardData(text: text)),
+            child: Text('COPIAR',
+                style: AppText.archivo(size: 12, color: AppColors.accent)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('CERRAR',
+                style: AppText.archivo(size: 12, color: AppColors.white(0.6))),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Un solo botón de debug (solo admins): abre el menú de herramientas. Antes
@@ -2403,7 +2459,7 @@ class _HomeScreenState extends State<HomeScreen>
               option(
                 Icons.gps_fixed,
                 'Diagnóstico de background',
-                'Permiso de ubicación y último fix en segundo plano',
+                'Permisos y registro de las alarmas de detección',
                 _showBgDiagnostics,
               ),
               option(

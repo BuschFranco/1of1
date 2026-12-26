@@ -759,7 +759,7 @@ Lo que queda del diseño de la cadena:
 #### `_oneShotAt` decide ANTES de programar
 
 Por el mecanismo 2, no alcanza con un try/catch. `_oneShotAt` lee
-`can_schedule_exact` de prefs (lo escribe el isolate principal en
+`can_schedule_exact_v2` de prefs (lo escribe el isolate principal en
 `checkPermissions`, que sí tiene el canal `oneofone/alarm_perm` con la Activity)
 y programa inexacta explícitamente si no puede exacta. Los isolates de background
 no pueden consultar ese permiso por su cuenta: el canal se registra en la
@@ -798,6 +798,40 @@ Límite duro: si el SO manda la app a **suspensión profunda** (lista aparte de 
 optimización de batería, en Samsung), no corre nada — ni siquiera el código que
 dispara el aviso. Por eso el panel de permisos explica ese paso a mano: no hay
 intent que abra esa pantalla.
+
+### 8.6 Registro: se sacó `USE_EXACT_ALARM` (26-dic-2026)
+
+**Qué cambió.** El manifest ya no pide `USE_EXACT_ALARM`; queda solo
+`SCHEDULE_EXACT_ALARM`.
+
+**Por qué.** Google Play reserva `USE_EXACT_ALARM` para apps cuya función
+principal es una alarma o un calendario. 1of1 no lo es: era un motivo probable
+de rechazo.
+
+**Qué puede empeorar.** `USE_EXACT_ALARM` se concedía solo. `SCHEDULE_EXACT_ALARM`
+en Android 14+ viene **apagado** en instalaciones nuevas: hasta que el usuario lo
+active ("Arranque puntual" en el modal), las alarmas de §5.4 son inexactas y
+arranque, aviso y cierre pueden llegar unos minutos tarde. El radar y las
+geofences no usan este permiso.
+
+**Qué se ajustó para que no se rompa:**
+
+- La clave del permiso guardado pasó a `can_schedule_exact_v2` y, si falta, se
+  programa inexacta. El valor viejo decía "sí" y habría hecho programar exactas
+  que el SO descarta sin avisar, hasta que el usuario abriera la app.
+- Las inexactas van con `allowWhileIdle`: disparan también con el celu en reposo.
+- Cada one-shot queda anotada en `services/alarm_log.dart` (programada, exacta o
+  no, y si disparó, se canceló o se perdió). Últimas 60, solo en el teléfono.
+
+**Cómo ver si se rompió.** Mapa → botón de debug (admin) → "Diagnóstico de
+background". `NO DISPARÓ` = el SO la descartó o mató la app (§8.2).
+`TARDE … · inexacta` = falta "Arranque puntual": es lo esperable de este cambio.
+`TARDE` sin "inexacta" = otra causa.
+
+**Cómo volver atrás.** Reemplazar en el manifest la línea con
+`tools:node="remove"` por
+`<uses-permission android:name="android.permission.USE_EXACT_ALARM"/>`. Sirve
+para comparar en un build propio; **no subirlo a Play**.
 
 ## 9. Cómo verificar que el background funciona (en la calle)
 
