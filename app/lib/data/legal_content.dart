@@ -48,8 +48,7 @@ QUÉ DATOS RECOLECTAMOS
   solo registramos en qué cancha jugaste. (Ver "Servicios de terceros": para el
   mapa y las rutas, tus coordenadas se envían a Google en el momento.)
 • Datos de salud (opcional): si conectás Salud (Health Connect),
-  leemos calorías, pulso, pasos, distancia, velocidad, oxígeno en sangre,
-  frecuencia cardíaca en reposo, variabilidad cardíaca y ritmo respiratorio de
+  leemos calorías, pulso, frecuencia cardíaca en reposo, pasos y distancia de
   tus sesiones de juego, además de las sesiones de ejercicio que registre tu reloj.
   SOLO los leemos (nunca escribimos en tu historial de salud), quedan
   ÚNICAMENTE en tu dispositivo y no se suben a nuestros servidores. Usamos

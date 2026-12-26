@@ -17,11 +17,7 @@ PlaySession _full(int endedAt, {String court = 'c1'}) => PlaySession(
       steps: 5200,
       distance: 3100,
       hrZones: const [60, 300, 900, 1200, 300],
-      spo2: 97,
       restingHr: 58,
-      hrv: 44,
-      respiratoryRate: 15,
-      speed: 2.4,
       caloriesEstimated: true,
       distanceEstimated: true,
       fromWorkout: true,
@@ -105,7 +101,7 @@ void main() {
       expect(back.avgHr, isNull);
       expect(back.steps, 0);
       expect(back.hrZones, isNull);
-      expect(back.spo2, isNull);
+      expect(back.restingHr, isNull);
       expect(back.calorieRecord, isFalse);
     });
 

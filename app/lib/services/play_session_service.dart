@@ -2504,11 +2504,7 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
         winCount: winCount,
         gamePoints: gamePoints,
         gameFormats: gameFormats,
-        spo2: hm?.spo2,
         restingHr: hm?.restingHr,
-        hrv: hm?.hrv,
-        respiratoryRate: hm?.respiratoryRate,
-        speed: hm?.speed,
         play: hm?.play,
       ),
     );
@@ -3492,16 +3488,8 @@ class PlaySession {
 
   // Métricas de muestreo esporádico. Null = el reloj no midió nada en la ventana
   // del partido, que para varias de ellas es lo normal.
-  /// Oxígeno en sangre (%).
-  final int? spo2;
   /// Frecuencia cardíaca en reposo (bpm) — valor diario del reloj.
   final int? restingHr;
-  /// Variabilidad cardíaca RMSSD (ms).
-  final int? hrv;
-  /// Ritmo respiratorio (respiraciones por minuto).
-  final int? respiratoryRate;
-  /// Velocidad promedio (m/s).
-  final double? speed;
 
   /// Cuándo se jugó y cuándo se paró dentro de la sesión, detectado desde el
   /// pulso del reloj (ver `data/play_detection.dart`). Null sin pulso suficiente.
@@ -3592,11 +3580,7 @@ class PlaySession {
     this.winCount,
     this.gamePoints,
     this.gameFormats,
-    this.spo2,
     this.restingHr,
-    this.hrv,
-    this.respiratoryRate,
-    this.speed,
     this.play,
     this.caloriesEstimated = false,
     this.distanceEstimated = false,
@@ -3746,11 +3730,7 @@ class PlaySession {
     int? winCount,
     List<int>? gamePoints,
     List<int>? gameFormats,
-    int? spo2,
     int? restingHr,
-    int? hrv,
-    int? respiratoryRate,
-    double? speed,
     PlayDetection? play,
     bool caloriesEstimated = false,
     bool distanceEstimated = false,
@@ -3780,11 +3760,7 @@ class PlaySession {
         winCount: winCount,
         gamePoints: gamePoints,
         gameFormats: gameFormats,
-        spo2: spo2,
         restingHr: restingHr,
-        hrv: hrv,
-        respiratoryRate: respiratoryRate,
-        speed: speed,
         play: play,
         caloriesEstimated: caloriesEstimated,
         distanceEstimated: distanceEstimated,
@@ -3832,11 +3808,7 @@ class PlaySession {
         gameFormats: gameFormats,
         // Estas SÍ se fusionan (no se arrastran): son el motivo de la re-lectura
         // diferida. Solo rellenan lo que falta, igual que el pulso y los pasos.
-        spo2: spo2 ?? hm.spo2,
         restingHr: restingHr ?? hm.restingHr,
-        hrv: hrv ?? hm.hrv,
-        respiratoryRate: respiratoryRate ?? hm.respiratoryRate,
-        speed: speed ?? hm.speed,
         play: hm.play ?? play,
         // Si llegó el dato REAL, se limpia la marca de estimado: si no, un buen
         // dato quedaría rotulado como inventado para siempre.
@@ -3877,11 +3849,7 @@ class PlaySession {
         winCount: winCount,
         gamePoints: gamePoints,
         gameFormats: gameFormats,
-        spo2: spo2,
         restingHr: restingHr,
-        hrv: hrv,
-        respiratoryRate: respiratoryRate,
-        speed: speed,
         play: play,
         // Un valor no nulo acá es, por definición, una estimación.
         caloriesEstimated: caloriesEstimated || calories != null,
@@ -3915,11 +3883,7 @@ class PlaySession {
         winCount: winCount,
         gamePoints: gamePoints,
         gameFormats: gameFormats,
-        spo2: spo2,
         restingHr: restingHr,
-        hrv: hrv,
-        respiratoryRate: respiratoryRate,
-        speed: speed,
         play: play,
         caloriesEstimated: caloriesEstimated,
         distanceEstimated: distanceEstimated,
@@ -3927,7 +3891,7 @@ class PlaySession {
 
   /// Lo que se RESPALDA en el servidor de esta sesión. Es un subconjunto de
   /// [toJson] y **no incluye ningún dato de salud**: ni calorías, pulso, pasos,
-  /// distancia, zonas, oxígeno, variabilidad, velocidad, ni el flag de récord.
+  /// distancia, zonas, pulso en reposo, ni el flag de récord.
   /// Eso queda solo en el teléfono, como declara la política de privacidad.
   ///
   /// El servidor además aplica su propia lista blanca (`backend/src/sync`), así
@@ -4013,11 +3977,7 @@ class PlaySession {
         if (winCount != null) 'nWins': winCount,
         if (gamePoints != null) 'gamePts': gamePoints,
         if (gameFormats != null) 'gameFmt': gameFormats,
-        if (spo2 != null) 'spo2': spo2,
         if (restingHr != null) 'restHr': restingHr,
-        if (hrv != null) 'hrv': hrv,
-        if (respiratoryRate != null) 'resp': respiratoryRate,
-        if (speed != null) 'speed': speed,
         if (play != null) 'play': play!.toJson(),
         if (caloriesEstimated) 'calEst': true,
         if (distanceEstimated) 'distEst': true,
@@ -4057,11 +4017,7 @@ class PlaySession {
         gameFormats: (j['gameFmt'] as List<dynamic>?)
             ?.map((e) => (e as num).toInt())
             .toList(),
-        spo2: (j['spo2'] as num?)?.toInt(),
         restingHr: (j['restHr'] as num?)?.toInt(),
-        hrv: (j['hrv'] as num?)?.toInt(),
-        respiratoryRate: (j['resp'] as num?)?.toInt(),
-        speed: (j['speed'] as num?)?.toDouble(),
         play: PlayDetection.fromJson(j['play']),
         caloriesEstimated: (j['calEst'] as bool?) ?? false,
         distanceEstimated: (j['distEst'] as bool?) ?? false,

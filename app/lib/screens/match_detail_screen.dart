@@ -1677,8 +1677,7 @@ class _ShareCard extends StatelessWidget {
                     '${s.distanceEstimated ? '~' : ''}'
                         '${s.distance >= 1000 ? '${(s.distance / 1000).toStringAsFixed(1)} km' : '${s.distance.round()} m'}',
                   ),
-                // Igual que en pantalla: sin oxígeno, reposo, HRV, respiración
-                // ni velocidad (no son de la sesión o no dicen nada en ella), y
+                // Igual que en pantalla: sin el pulso en reposo (no es de la sesión) y
                 // sin el pulso promedio, que en una sesión diluyen las esperas.
               ],
             ),

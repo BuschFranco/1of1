@@ -27,18 +27,10 @@ class HealthMetrics {
 
   // ── Métricas de muestreo esporádico ──────────────────────────────────────
   // Null = el reloj no registró ninguna muestra en la ventana del partido, que
-  // es lo NORMAL para varias de ellas (SpO2 y HRV suelen medirse en reposo).
-  /// Saturación de oxígeno en sangre, en % (promedio de las muestras).
-  final int? spo2;
+  // es lo normal: muchos relojes la calculan una vez por día.
   /// Frecuencia cardíaca en reposo (bpm). Es un valor diario del reloj, no del
   /// partido: sirve como indicador de estado de forma.
   final int? restingHr;
-  /// Variabilidad cardíaca RMSSD, en ms. Indicador de recuperación/fatiga.
-  final int? hrv;
-  /// Ritmo respiratorio, en respiraciones por minuto.
-  final int? respiratoryRate;
-  /// Velocidad promedio, en m/s.
-  final double? speed;
 
   /// True si [calories] se estimaron desde el pulso del reloj (no las midió).
   final bool caloriesEstimated;
@@ -55,11 +47,7 @@ class HealthMetrics {
     this.fromWorkout = false,
     this.workoutActivity,
     this.hrZones,
-    this.spo2,
     this.restingHr,
-    this.hrv,
-    this.respiratoryRate,
-    this.speed,
     this.caloriesEstimated = false,
     this.play,
   });
@@ -97,15 +85,11 @@ class HealthService {
     HealthDataType.STEPS,
     HealthDataType.DISTANCE_DELTA,
     HealthDataType.WORKOUT,
-    // Añadidas después: los relojes las muestrean de forma ESPORÁDICA (SpO2 y
-    // HRV suelen medirse en reposo o de noche), así que es normal que un partido
-    // no tenga ninguna muestra. La UI las omite cuando faltan en vez de
-    // mostrarlas en cero, que se leería como "tu oxígeno fue 0".
-    HealthDataType.BLOOD_OXYGEN,
+    // Valor diario: no se muestra, es la referencia para separar juego de
+    // pausa (`detectPlay`). Acá va SOLO lo que la app usa: Play pide justificar
+    // cada permiso de salud, y el oxígeno, la variabilidad, la respiración y la
+    // velocidad se sacaron en la 1.2.6 porque nadie los leía.
     HealthDataType.RESTING_HEART_RATE,
-    HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
-    HealthDataType.RESPIRATORY_RATE,
-    HealthDataType.SPEED,
   ];
 
   static final List<HealthDataAccess> _perms =
@@ -195,15 +179,11 @@ class HealthService {
   /// Desglose por origen de una lista de puntos: "Samsung Health: 4820 (12 reg.)".
   /// Es el corazón del diagnóstico: si acá solo figura el proveedor del teléfono,
   /// el problema no está en la app sino en el puente del reloj.
-  /// Tipos que se PROMEDIAN en vez de sumarse: sumar pulsos o saturaciones de
-  /// oxígeno no significa nada (31 muestras de ~78 bpm dan "2404", que confunde).
+  /// Tipos que se PROMEDIAN en vez de sumarse: sumar pulsos no
+  /// significa nada (31 muestras de ~78 bpm dan "2404", que confunde).
   static const _promediables = {
     HealthDataType.HEART_RATE,
-    HealthDataType.BLOOD_OXYGEN,
     HealthDataType.RESTING_HEART_RATE,
-    HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
-    HealthDataType.RESPIRATORY_RATE,
-    HealthDataType.SPEED,
   };
 
   static String _porOrigen(List<HealthDataPoint> puntos, HealthDataType t) {
@@ -542,11 +522,7 @@ class HealthService {
     // Muestras crudas de HR con timestamps para calcular zonas.
     final hrTimestamps = <DateTime>[];
     // Métricas esporádicas: se juntan las muestras y se promedian al final.
-    final spo2s = <double>[];
     final restingHrs = <double>[];
-    final hrvs = <double>[];
-    final resps = <double>[];
-    final speeds = <double>[];
     for (final t in _types) {
       if (t == HealthDataType.WORKOUT) continue; // se maneja aparte (arriba)
       try {
@@ -579,23 +555,9 @@ class HealthService {
                 hrTimestamps.add(p.dateFrom);
               }
               break;
-            // Las esporádicas se promedian: no tiene sentido sumarlas (sumar
-            // saturaciones de oxígeno no significa nada). Se descartan los 0,
-            // que en estas métricas siempre son lectura fallida.
-            case HealthDataType.BLOOD_OXYGEN:
-              if (n > 0) spo2s.add(n.toDouble());
-              break;
+            // Se promedia, no se suma. Se descartan los 0: son lectura fallida.
             case HealthDataType.RESTING_HEART_RATE:
               if (n > 0) restingHrs.add(n.toDouble());
-              break;
-            case HealthDataType.HEART_RATE_VARIABILITY_RMSSD:
-              if (n > 0) hrvs.add(n.toDouble());
-              break;
-            case HealthDataType.RESPIRATORY_RATE:
-              if (n > 0) resps.add(n.toDouble());
-              break;
-            case HealthDataType.SPEED:
-              if (n > 0) speeds.add(n.toDouble());
               break;
             default:
               break;
@@ -669,11 +631,7 @@ class HealthService {
       fromWorkout: workout != null,
       workoutActivity: workout?.workoutActivityType.name,
       hrZones: hrZones,
-      spo2: _promedio(spo2s)?.round(),
       restingHr: _promedio(restingHrs)?.round(),
-      hrv: _promedio(hrvs)?.round(),
-      respiratoryRate: _promedio(resps)?.round(),
-      speed: _promedio(speeds),
       play: play,
     );
   }

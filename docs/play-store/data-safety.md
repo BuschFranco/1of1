@@ -9,13 +9,15 @@ Console con un wizard de preguntas — acá te dejo las respuestas ya resueltas
 para que las tipees ahí. Nadie más que vos puede enviarlo (queda asociado a tu
 cuenta de desarrollador).
 
+> **Cargado en Play Console el 26/12/2026** con las respuestas de abajo.
+
 ## ¿Recopila o comparte datos del usuario?
 
 **Sí.**
 
 ## Cifrado en tránsito
 
-**Sí** — todo el tráfico va por HTTPS (backend en Render con TLS).
+**Sí** — todo el tráfico va por HTTPS (API en la VPS detrás de Cloudflare).
 
 ## ¿El usuario puede pedir que se borren sus datos?
 
@@ -25,24 +27,30 @@ cuenta de desarrollador).
   inglés) — para quien no tenga la app instalada, con instrucciones de pedirlo
   por email. Esta es la URL que va en Play Console → App content → Delete
   account. Ambas describen lo mismo que borra el backend (`ProfilesService.
-  deleteAccount`): perfil, partidos, reseñas, amistades, pickups/chats y
-  mensajes.
+  deleteAccount`, que borra de verdad desde la 1.2.5): perfil, historial,
+  reseñas, publicaciones, amistades, pickups/chats y mensajes. Las copias de
+  seguridad vencen a los 90 días.
 
 ## Tipos de datos a declarar
 
-| Categoría | Dato | ¿Se recopila? | ¿Opcional? | ¿Se comparte con terceros? | Propósito declarado |
-|---|---|---|---|---|---|
-| Ubicación | Ubicación aproximada | Sí | No (necesaria para el mapa) | No | Funcionalidad de la app |
-| Ubicación | Ubicación precisa | Sí | No (para detección de partido) | No | Funcionalidad de la app |
-| Información personal | Nombre | Sí | No | No | Funcionalidad de la app |
-| Información personal | Dirección de email | Sí | No | No | Funcionalidad de la app, Autenticación |
-| Información personal | Número de teléfono | Sí | Sí | No | Funcionalidad de la app |
-| Información personal | Otra info (fecha de nacimiento, ciudad) | Sí | Sí | No | Funcionalidad de la app |
-| Fotos y videos | Fotos | Sí (avatar y fotos de cancha) | Sí | No | Funcionalidad de la app |
-| Mensajes | Otros mensajes en la app | Sí (chat de pickups) | No (si usás esa función) | No | Funcionalidad de la app |
-| Actividad en la app | Interacciones en la app | Sí (partidos, reseñas, logros; y pantallas/acciones vía Firebase Analytics) | No | No | Funcionalidad de la app, Analítica |
-| Identificadores del dispositivo u otros | ID del dispositivo u otros (ID de instancia de la app de Firebase Analytics) | Sí | No | No | Analítica |
-| Salud y fitness | Información de salud (Health Connect: pulso, calorías, pasos, distancia, velocidad, saturación de oxígeno, frecuencia cardíaca en reposo, variabilidad cardíaca, ritmo respiratorio y sesiones de ejercicio — los 11 permisos `health.READ_*` del manifest) | Sí, SOLO si el usuario lo activa | **Sí, opt-in explícito** | No | Funcionalidad de la app |
+Todo: se recopila, **no se comparte**, no es "temporal".
+
+| Categoría | Dato | ¿Opcional? | Propósito |
+|---|---|---|---|
+| Ubicación | Aproximada y precisa (se envían para el mapa y las rutas; no se guardan) | Sí | Funcionalidad |
+| Información personal | Nombre, email, ID de usuario | No | Funcionalidad, gestión de cuentas |
+| Información personal | Teléfono | Sí | Funcionalidad |
+| Información personal | Otra información (fecha de nacimiento, obligatoria al registrarse; ciudad) | No | Funcionalidad, cumplimiento (edad mínima) |
+| Fotos | Avatar de Google y fotos de cancha | Sí | Funcionalidad |
+| Mensajes | Otros mensajes (chat de pickups) | Sí | Funcionalidad |
+| Actividad | Interacciones con la app | No | Funcionalidad, análisis |
+| Actividad | Otro contenido del usuario (reseñas, publicaciones, comentarios) | Sí | Funcionalidad |
+| Actividad | Otras acciones (sesiones de juego, "me gusta") | No | Funcionalidad |
+| IDs | ID de instancia de Firebase Analytics | No | Análisis |
+
+**Salud: NO se declara como recopilada.** Para Google "recopilar" es sacar el
+dato del dispositivo, y la salud nunca sale del teléfono (`toSyncJson` y la lista
+blanca de `backend/src/sync`). Si algún día se sube, hay que declararla.
 
 > ⚠️ **Esta lista tiene que coincidir con `AndroidManifest.xml` y con la política de
 > privacidad publicada.** Google contrasta las tres cosas al revisar el permiso de
@@ -50,27 +58,14 @@ cuenta de desarrollador).
 > conocida de rechazo. Si agregás un `health.READ_*`, actualizá **también** el
 > formulario de Seguridad de datos en Play Console (vive allá, no en este repo).
 
-**Sobre "compartir con terceros":** usamos Supabase (base de datos/almacenamiento)
+**Sobre "compartir con terceros":** usamos Hetzner (servidor), Cloudflare (red y fotos)
 y Google (Maps, Sign-In, Firebase Analytics) como **proveedores de servicio** para operar la app,
 no como terceros a quienes se "comparten" los datos con fines propios de ellos
 — esa es la distinción que hace el formulario de Google. Si tenés dudas al
 completarlo, la guía oficial lo aclara: un proveedor que solo procesa datos en
 tu nombre no cuenta como "compartir datos" en el sentido del formulario.
 
-## Nota sobre datos de salud (Health Connect)
+## Salud, ubicación en segundo plano y servicio en primer plano
 
-Google tiene requisitos EXTRA para apps que leen Health Connect: hay que
-declarar explícitamente el uso en la sección correspondiente del formulario y
-puede pedir una **declaración de política de datos de salud** aparte. Como es
-opt-in y no es el corazón de la app (es un enriquecimiento opcional del
-historial), destacá eso al completar esa sección.
-
-## Nota sobre ubicación en segundo plano
-
-Google audita fuerte el permiso `ACCESS_BACKGROUND_LOCATION`. En la sección de
-permisos de la Play Console Declaration Form vas a tener que:
-1. Justificar por qué la app necesita ubicación en background (nuestra
-   respuesta: "detecta automáticamente el inicio y fin de partidos de básquet
-   sin que el usuario tenga que abrir la app").
-2. Puede pedir un **video corto** mostrando el flujo (activar el permiso →
-   la app detectando un partido). Si llega a pedirlo, avisame y lo preparamos.
+Van en declaraciones aparte. Textos y guion del video:
+[`declaraciones-permisos.md`](declaraciones-permisos.md).
