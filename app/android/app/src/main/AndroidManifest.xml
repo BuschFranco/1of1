@@ -20,6 +20,15 @@
          Ver docs/deteccion-partidos.md §8.6. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"
         tools:node="remove"/>
+    <!-- ID de publicidad: lo agrega Firebase Analytics, pero no hay publicidad y en
+         Play está declarado que NO se usa. Si algún día hace falta, cambiar antes
+         esa declaración y la política de privacidad. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID"
+        tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION"
+        tools:node="remove"/>
     <!-- Exención de optimización de batería: sin ella, Samsung/One UI congela o
          mata el proceso (y el foreground service) en pleno partido. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
@@ -140,6 +149,12 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}"/>
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false"/>
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false"/>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

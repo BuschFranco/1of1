@@ -174,11 +174,11 @@
   "terms": {
     "badge": "1OF1",
     "title": "Terms & Conditions",
-    "updated": "Last updated: November 3, 2026",
+    "updated": "Last updated: December 26, 2026",
     "intro": "By creating an account and using 1of1, you accept these terms.",
     "sections": [
       { "heading": "Use of the app", "body": "1of1 helps you find courts and log your play sessions. You are responsible for the information you submit (courts, reviews, handle, name) and for playing safely: the app does not monitor or guarantee the condition of courts." },
-      { "heading": "Content and conduct", "body": "You are responsible for the content you post, including court reviews and messages sent in pickup chats. Offensive content, spam, harassment, or impersonation is not allowed. You can report inappropriate content or users from the app and block other users. We review reports and may remove content or suspend accounts that violate these rules. We do not tolerate abusive content." },
+      { "heading": "Content and conduct", "body": "You are responsible for the content you post, including court reviews and messages sent in pickup chats. Offensive content, spam, harassment, or impersonation is not allowed. You can report inappropriate content or users from the app and block other users. We review reports and may remove content or suspend accounts that violate these rules. We do not tolerate abusive content. You may not use the app for betting or to organize games for money: pickup prizes cannot be cash." },
       { "heading": "Location and background", "body": "Play-session detection uses your location, including in the background if you authorize it. You can disable it anytime from Settings → Privacy or from system permissions." },
       { "heading": "Health data", "body": "Health metrics are informational and do not constitute medical advice." },
       { "heading": "Liability", "body": "The app is provided \"as is\". We are not liable for injuries, losses, or damages arising from the use of the app or from attending courts." },
@@ -192,7 +192,7 @@
   "deleteAccount": {
     "badge": "1OF1",
     "title": "Delete your account",
-    "updated": "Last updated: November 3, 2026",
+    "updated": "Last updated: December 26, 2026",
     "intro": "You can delete your 1of1 account and its associated data at any time, whether or not you have the app installed.",
     "sections": [
       { "heading": "From the app (instant)", "body": "Open 1of1 → Profile → Settings → Delete account. Confirm and your account is deleted right away, no waiting." },
@@ -208,7 +208,7 @@
   "privacy": {
     "badge": "1OF1",
     "title": "Privacy Policy",
-    "updated": "Last updated: November 3, 2026",
+    "updated": "Last updated: December 26, 2026",
     "intro": "1of1 (\"the app\") is an application to find basketball courts and log your play sessions. This policy explains what data we use and why.",
     "sections": [
       { "heading": "What data we collect", "body": "Account data: name, email, and optionally city and phone number you provide when signing up. Your birth date is stored to verify and confirm you meet the minimum age. Handle and profile data: public handle, clan badge, photo (if you sign in with Google), and your game stats. Location: we use it to show nearby courts and detect when you're playing; with \"Always\" permission, detection works with the app closed. We don't store your coordinates in our database, only which court you played at (see \"Third-party services\"). Health data (optional): if you connect Health (Health Connect), we read calories, heart rate, steps, distance, speed, blood oxygen, resting heart rate, heart rate variability and respiratory rate from your play sessions, plus the exercise sessions your watch records. We only read them (we never write to your health history) and they stay ONLY on your device: they are not uploaded to our servers. We only use what your watch, ring or band records: data measured by the phone itself is discarded. Weight and sex (optional): if you enter them, they are stored only on your device and used to estimate the calories of your sessions from your watch's heart rate; they are not uploaded to our servers. Game activity: play-session history (court, date, duration, result, score, format and the points you log), your past streaks, your favorite courts and the users you blocked. This is backed up on our server so you don't lose it if you reinstall the app or switch phones. Health metrics are NOT backed up: they stay only on your device. Messages: the content of pickup chats is stored on our server so we can show it to that pickup's participants." },

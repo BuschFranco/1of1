@@ -174,11 +174,11 @@
   "terms": {
     "badge": "1OF1",
     "title": "Términos y Condiciones",
-    "updated": "Última actualización: 3 de noviembre de 2026",
+    "updated": "Última actualización: 26 de diciembre de 2026",
     "intro": "Al crear una cuenta y usar 1of1 aceptás estos términos.",
     "sections": [
       { "heading": "Uso de la app", "body": "1of1 te ayuda a encontrar canchas y registrar tus sesiones de juego. Sos responsable de la información que cargás (canchas, reseñas, handle, nombre) y de jugar de forma segura: la app no supervisa ni garantiza el estado de las canchas." },
-      { "heading": "Contenido y conducta", "body": "Sos responsable del contenido que publicás, incluidas reseñas de canchas y los mensajes que enviás en los chats de pickups. No se permite contenido ofensivo, ilegal, spam, acoso ni suplantación de identidad. Podés reportar contenido o usuarios inapropiados desde la app, y bloquear a otros usuarios. Revisamos los reportes y podemos eliminar contenido o suspender cuentas que violen estas reglas. No toleramos contenido abusivo." },
+      { "heading": "Contenido y conducta", "body": "Sos responsable del contenido que publicás, incluidas reseñas de canchas y los mensajes que enviás en los chats de pickups. No se permite contenido ofensivo, ilegal, spam, acoso ni suplantación de identidad. Podés reportar contenido o usuarios inapropiados desde la app, y bloquear a otros usuarios. Revisamos los reportes y podemos eliminar contenido o suspender cuentas que violen estas reglas. No toleramos contenido abusivo. No está permitido usar la app para apostar ni para organizar partidos por dinero: los premios de un pickup no pueden ser en efectivo." },
       { "heading": "Ubicación y segundo plano", "body": "La detección de sesiones de juego usa tu ubicación, incluso en segundo plano si lo autorizás. Podés desactivarla cuando quieras desde Ajustes → Privacidad o desde los permisos del sistema." },
       { "heading": "Datos de salud", "body": "Las métricas de salud son informativas y no constituyen consejo médico." },
       { "heading": "Responsabilidad", "body": "La app se ofrece \"tal cual\". No nos responsabilizamos por lesiones, pérdidas o daños derivados del uso de la app o de la asistencia a las canchas." },
@@ -192,7 +192,7 @@
   "deleteAccount": {
     "badge": "1OF1",
     "title": "Eliminar tu cuenta",
-    "updated": "Última actualización: 3 de noviembre de 2026",
+    "updated": "Última actualización: 26 de diciembre de 2026",
     "intro": "Podés eliminar tu cuenta de 1of1 y los datos asociados en cualquier momento, tengas la app instalada o no.",
     "sections": [
       { "heading": "Desde la app (inmediato)", "body": "Abrí 1of1 → Perfil → Ajustes → Eliminar cuenta. Confirmá y tu cuenta se borra al instante, sin esperar respuesta." },
@@ -208,7 +208,7 @@
   "privacy": {
     "badge": "1OF1",
     "title": "Política de Privacidad",
-    "updated": "Última actualización: 3 de noviembre de 2026",
+    "updated": "Última actualización: 26 de diciembre de 2026",
     "intro": "1of1 (\"la app\") es una aplicación para encontrar canchas de básquet y registrar tus sesiones de juego. Esta política explica qué datos usamos y por qué.",
     "sections": [
       { "heading": "Qué datos recolectamos", "body": "Datos de cuenta: nombre, email y, opcionalmente, ciudad y teléfono que cargás al registrarte. Tu fecha de nacimiento se guarda para verificar y acreditar que cumplís la edad mínima. Handle y datos de perfil: apodo público, insignia de clan, foto (si iniciás sesión con Google) y tus estadísticas de juego. Ubicación: la usamos para mostrarte canchas cercanas y detectar cuándo estás jugando; con el permiso \"Siempre\" funciona con la app cerrada. No almacenamos tus coordenadas en nuestra base, solo en qué cancha jugaste (ver \"Servicios de terceros\"). Datos de salud (opcional): si conectás Salud (Health Connect), leemos calorías, pulso, pasos, distancia, velocidad, oxígeno en sangre, frecuencia cardíaca en reposo, variabilidad cardíaca y ritmo respiratorio de tus sesiones de juego, además de las sesiones de ejercicio que registre tu reloj. Solo los leemos (nunca escribimos en tu historial de salud) y quedan ÚNICAMENTE en tu dispositivo: no se suben a nuestros servidores. Usamos solo lo que registra tu reloj, anillo o pulsera: lo que mide el propio teléfono se descarta. Peso y sexo (opcionales): si los cargás, se guardan solo en tu dispositivo y se usan para estimar las calorías de tus sesiones a partir del pulso de tu reloj; no se suben a nuestros servidores. Actividad de juego: historial de sesiones (cancha, fecha, duración, resultado, marcador, formato y los puntos que cargás), tus rachas pasadas, tus canchas favoritas y los usuarios que bloqueaste. Esto se respalda en nuestro servidor para que no lo pierdas si reinstalás la app o cambiás de celular. Las métricas de salud NO se respaldan: quedan solo en tu dispositivo. Mensajes: el contenido de los chats de pickups se guarda en nuestro servidor para mostrárselo a los participantes de ese pickup." },

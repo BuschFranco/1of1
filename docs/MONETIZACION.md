@@ -4,6 +4,11 @@ Documento de producto: oportunidades de ingresos, ordenadas por impacto vs.
 esfuerzo, con una prioridad sugerida. No hay código atado a esto todavía —
 primero hay que elegir dirección.
 
+> **Dic-2026:** se sacaron de la app el premio `monetaria` y el `precio_entrada`.
+> Entrada paga + premio en dinero es un concurso por dinero real para Google Play
+> (permisos por país, sin menores). Lo de abajo que dependa de eso ("Partido de
+> $b", comisión por entrada) necesita revisar esa política antes de retomarlo.
+
 ## Contexto
 
 La app ya tiene piezas que habilitan cobrar:

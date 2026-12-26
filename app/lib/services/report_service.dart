@@ -9,7 +9,7 @@ import '../data/legal_content.dart';
 class ReportService {
   /// Lanza el mail de reporte. Devuelve true si se pudo abrir el cliente.
   static Future<bool> report({
-    required String tipo, // 'usuario' | 'reseña' | 'cancha' | 'perfil'
+    required String tipo, // 'usuario' | 'reseña' | 'cancha' | 'perfil' | 'mensaje de chat'
     required String referencia, // handle/email/id o texto que identifica el contenido
     String reportadoPor = '',
     String detalle = '',

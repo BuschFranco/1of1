@@ -43,7 +43,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
   int _targetScore = 21;
   final List<String> _teamAMembers = [];
   final List<String> _teamBMembers = [];
-  // Recompensas elegidas (1 por tipo): monetaria guarda amount, el resto detail.
+  // Recompensas elegidas (1 por tipo).
   final List<PickupReward> _rewards = [];
   // Requisitos/configuraciones personalizadas (1 por tipo, informativas).
   final List<PickupSetting> _settings = [];
@@ -156,11 +156,9 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
         targetScore: _targetScore,
         isPublic: _isPublic,
         // Solo mandan las recompensas completas; el server descarta las que
-        // no estén (monetaria sin monto, tipo sin detalle).
+        // no digan qué son.
         rewards: _rewards
-            .where((r) => r.isMonetary
-                ? (r.amount ?? 0) > 0
-                : (r.detail ?? '').trim().isNotEmpty)
+            .where((r) => (r.detail ?? '').trim().isNotEmpty)
             .toList(),
         // Ídem para los requisitos: solo viajan los bien formados.
         settings: _settings.where((s) => s.isWellFormed).toList(),
@@ -533,7 +531,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
   // ── Configuraciones personalizadas (box desplegable): recompensas
   // (1 o varios tipos a la vez) + requisitos/reglas (informativos). ──
   static const _rewardTypes = [
-    ('monetaria', Icons.payments_outlined, 'Monetaria'),
+    ('organizador', Icons.emoji_events_outlined, 'Premio del organizador'),
     ('indumentaria', Icons.checkroom_outlined, 'Indumentaria'),
     ('accesorios', Icons.sports_baseball_outlined, 'Accesorios'),
     ('otro', Icons.category_outlined, 'Otro'),
@@ -683,7 +681,8 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 _label('Recompensa (opcional)'),
                 const SizedBox(height: 2),
                 Text(
-                    'Premiá al ganador del pickup. Podés elegir 1 o varios tipos.',
+                    'Premiá al ganador del pickup. Podés elegir 1 o varios tipos. '
+                    'No se permiten premios en dinero.',
                     style:
                         AppText.grotesk(size: 11, color: AppColors.white(0.45))),
                 const SizedBox(height: 12),
@@ -714,22 +713,12 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 ),
                 for (final r in _rewards) ...[
                   const SizedBox(height: 12),
-                  if (r.isMonetary)
-                    _configField(
-                      _rewardCtrl(r.type),
-                      numeric: true,
-                      hint: 'Monto en pesos (ARS)',
-                      prefix: '\$ ',
-                      onChanged: (v) => _setReward(PickupReward(
-                        type: r.type,
-                        amount: int.tryParse(v) ?? 0,
-                      )),
-                    )
-                  else
                     _configField(
                       _rewardCtrl(r.type),
                       numeric: false,
-                      hint: r.type == 'indumentaria'
+                      hint: r.type == 'organizador'
+                          ? 'Ej. trofeo, medalla, una pelota'
+                          : r.type == 'indumentaria'
                           ? 'Ej. remera, short, zapatillas'
                           : r.type == 'accesorios'
                               ? 'Ej. muñequeras, cinta, pelota'
@@ -759,47 +748,6 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
         Text('Reglas para unirse a este pickup (informativas).',
             style: AppText.grotesk(size: 11, color: AppColors.white(0.45))),
         const SizedBox(height: 10),
-        _toggleRow(
-          'precio_entrada',
-          'Precio de entrada',
-          Icons.attach_money,
-          helpOnTap: () => showDialog(
-            context: context,
-            builder: (_) => AlertDialog(
-              backgroundColor: AppColors.card,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
-              content: Text(
-                'Se abona al llegar al pickup y se abona al administrador del pickup.',
-                style: AppText.grotesk(size: 14, color: AppColors.white(0.85)),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text('ENTENDIDO',
-                      style: AppText.grotesk(
-                          size: 12,
-                          weight: FontWeight.w700,
-                          color: AppColors.accent)),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_settingOn('precio_entrada')) ...[
-          const SizedBox(height: 8),
-          _configField(
-            _settingCtrl('precio_entrada'),
-            numeric: true,
-            hint: 'Monto en ARS (ej. 2500)',
-            prefix: '\$ ',
-            onChanged: (v) => _setSetting(PickupSetting(
-              type: 'precio_entrada',
-              min: int.tryParse(v) ?? 0,
-            )),
-          ),
-        ],
-        const SizedBox(height: 8),
         _toggleRow(
           'edad',
           'Edad mínima',

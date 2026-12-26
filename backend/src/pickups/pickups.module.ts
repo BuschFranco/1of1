@@ -65,10 +65,11 @@ function hoopCost(teamSize: number, capacity: number): number {
 
 // ── DTOs ────────────────────────────────────────────────────────────────────
 
-/** Recompensa de un pickup (opcional, 1 por tipo): monetaria (monto en ARS),
- * indumentaria o accesorios (qué es). Validación anidada con class-validator. */
+/** Recompensa de un pickup (opcional, 1 por tipo): qué se lleva el ganador.
+ * `monetaria` + `amount` se siguen ACEPTANDO solo para que las apps viejas no
+ * reciban un 400 al crear; rewardsFromDb los descarta. */
 class PickupRewardDto {
-  @IsIn(['monetaria', 'indumentaria', 'accesorios', 'otro'])
+  @IsIn(['organizador', 'indumentaria', 'accesorios', 'otro', 'monetaria'])
   type!: string;
 
   @IsOptional() @IsInt() @Min(1) amount?: number;
@@ -77,7 +78,8 @@ class PickupRewardDto {
 }
 
 /** Configuración personalizada del pickup (informativa). La normalización
- * fina (clamps, descarte de inválidos) la hace settingsFromDb. */
+ * fina (clamps, descarte de inválidos) la hace settingsFromDb, que también
+ * descarta `precio_entrada` (solo lo mandan apps viejas). */
 class PickupSettingDto {
   @IsIn(['edad', 'altura', 'peso', 'nivel', 'modalidad', 'marca', 'precio_entrada'])
   type!: string;
@@ -399,8 +401,8 @@ class PickupsService {
         acceptedMembers: accepted,
         declinedMembers: (dto.declinedMembers ?? []).filter((m) => !this.eq(m, e)),
         isPublic: dto.isPublic ?? false,
-        // rewards: el DTO valida forma; acá se normaliza (reglas cruzadas:
-        // monetaria exige amount, el resto detail; 1 solo reward por tipo).
+        // rewards: el DTO valida forma; acá se normaliza (exige detail; 1
+        // solo reward por tipo).
         rewards: rewardsFromDb(dto.rewards ?? []) as unknown as Prisma.InputJsonValue,
         // settings: requisitos/configs personalizadas (informativos), 1 por tipo.
         settings: settingsFromDb(dto.settings ?? []) as unknown as Prisma.InputJsonValue,

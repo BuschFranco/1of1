@@ -315,9 +315,6 @@ class _CrewScreenState extends State<CrewScreen> {
                           ),
                         ),
                       ],
-                      // Precio de entrada o "Entrada libre".
-                      const SizedBox(height: 2),
-                      _entryPriceRow(p),
                       // Pickup con configuraciones personalizadas (recompensa
                       // o requisitos): badge para diferenciarlo de uno común.
                       if (p.hasCustomConfig) ...[
@@ -400,31 +397,6 @@ class _CrewScreenState extends State<CrewScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  /// Fila con precio de entrada o "Entrada libre".
-  Widget _entryPriceRow(Pickup p) {
-    final entry = p.settings.where((s) => s.isEntryPrice && s.isWellFormed);
-    if (entry.isNotEmpty) {
-      return Row(
-        children: [
-          const Icon(Icons.attach_money, size: 11, color: AppColors.accent),
-          const SizedBox(width: 4),
-          Text(
-            entry.first.label,
-            style: AppText.grotesk(
-              size: 11,
-              color: AppColors.accent,
-              weight: FontWeight.w700,
-            ),
-          ),
-        ],
-      );
-    }
-    return Text(
-      'Entrada libre',
-      style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
     );
   }
 

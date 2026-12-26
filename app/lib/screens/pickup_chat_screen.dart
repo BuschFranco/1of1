@@ -6,13 +6,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements.dart';
 import '../data/cosmetics.dart';
 import '../data/courts.dart';
+import '../data/legal_content.dart' show kSupportEmail;
 import '../data/models.dart';
 import '../services/analytics_service.dart';
 import '../services/api/api_client.dart';
+import '../services/blocked_provider.dart';
 import '../services/cache/api_cache.dart';
 import '../services/courts_provider.dart';
 import '../services/pickups_provider.dart';
 import '../services/profiles_provider.dart';
+import '../services/report_service.dart';
 import '../services/session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/form_style.dart';
@@ -497,9 +500,6 @@ class _PickupChatScreenState extends State<PickupChatScreen>
           const SizedBox(height: 8),
           _infoRow(Icons.sports_basketball_outlined,
               '${pickup.teamSize}v${pickup.teamSize} · a ${pickup.targetScore} pts'),
-          // Entrada: precio o "Entrada libre" (siempre visible).
-          const SizedBox(height: 8),
-          _entryPriceRow(pickup),
           // Recompensa(s): el creador elige qué se lleva el ganador.
           if (pickup.rewards.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -694,8 +694,8 @@ class _PickupChatScreenState extends State<PickupChatScreen>
 
   static IconData _rewardIcon(String type) {
     switch (type) {
-      case 'monetaria':
-        return Icons.payments_outlined;
+      case 'organizador':
+        return Icons.emoji_events_outlined;
       case 'indumentaria':
         return Icons.checkroom_outlined;
       case 'otro':
@@ -703,15 +703,6 @@ class _PickupChatScreenState extends State<PickupChatScreen>
       default:
         return Icons.sports_baseball_outlined;
     }
-  }
-
-  Widget _entryPriceRow(Pickup pickup) {
-    final entry =
-        pickup.settings.where((s) => s.isEntryPrice && s.isWellFormed);
-    if (entry.isNotEmpty) {
-      return _infoRow(Icons.attach_money, entry.first.label);
-    }
-    return _infoRow(Icons.attach_money, 'Entrada libre');
   }
 
   Widget _label(String t) => Text(t.toUpperCase(),
@@ -1064,6 +1055,11 @@ class _PickupChatScreenState extends State<PickupChatScreen>
         : team == 'B'
             ? _hex(pickup.teamBColor)
             : AppColors.white(0.6);
+    final blocked =
+        !isMe && context.watch<BlockedProvider>().isBlocked(m.email);
+    // El nombre no se repite en los encadenados, así que el menú tiene que
+    // abrirse también manteniendo apretado cualquier mensaje.
+    final onMenu = isMe ? null : () => _messageMenu(pickup, m);
     return Padding(
       padding: EdgeInsets.only(bottom: encadenado ? 3 : 10),
       child: Row(
@@ -1071,7 +1067,9 @@ class _PickupChatScreenState extends State<PickupChatScreen>
             isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
           Flexible(
-            child: Container(
+            child: GestureDetector(
+              onLongPress: onMenu,
+              child: Container(
               constraints: BoxConstraints(
                 maxWidth: MediaQuery.of(context).size.width * 0.75,
               ),
@@ -1095,19 +1093,38 @@ class _PickupChatScreenState extends State<PickupChatScreen>
                   if (!isMe && !encadenado)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        _memberName(m.email),
-                        style: AppText.grotesk(
-                            size: 11,
-                            weight: FontWeight.w800,
-                            color: teamColor),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _memberName(m.email),
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.grotesk(
+                                  size: 11,
+                                  weight: FontWeight.w800,
+                                  color: teamColor),
+                            ),
+                          ),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onMenu,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 2, 2, 4),
+                              child: Icon(Icons.more_horiz,
+                                  size: 16,
+                                  color: AppColors.white(0.4),
+                                  semanticLabel: 'Reportar o bloquear'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   Text(
-                    m.text,
+                    blocked ? 'Mensaje de un usuario bloqueado' : m.text,
                     style: AppText.grotesk(
                       size: 14,
-                      color: m.pending
+                      color: m.pending || blocked
                           ? AppColors.white(0.6)
                           : (isMe ? Colors.black : Colors.white),
                       height: 1.3,
@@ -1142,10 +1159,69 @@ class _PickupChatScreenState extends State<PickupChatScreen>
                 ],
               ),
             ),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  /// Reportar el mensaje o bloquear a quien lo mandó. Google Play lo exige
+  /// donde los usuarios se escriben entre sí.
+  Future<void> _messageMenu(Pickup pickup, ChatMessage m) async {
+    final blocked = context.read<BlockedProvider>();
+    final isBlocked = blocked.isBlocked(m.email);
+    final name = _memberName(m.email);
+    Widget option(String value, IconData icon, String label) => ListTile(
+          leading: Icon(icon, size: 20, color: AppColors.white(0.7)),
+          title: Text(label, style: AppText.grotesk(size: 14)),
+          onTap: () => Navigator.of(context).pop(value),
+        );
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppShape.rCard)),
+      ),
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            option('report', Icons.flag_outlined, 'Reportar mensaje'),
+            option('block', isBlocked ? Icons.lock_open : Icons.block,
+                isBlocked ? 'Desbloquear a $name' : 'Bloquear a $name'),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    final String notice;
+    if (action == 'report') {
+      final ok = await ReportService.report(
+        tipo: 'mensaje de chat',
+        referencia: 'Autor: $name (${m.email}) · Pickup: ${pickup.pageId} · '
+            'Mensaje: ${m.id} · "${m.text}"',
+        reportadoPor: _myEmail,
+      );
+      notice = ok
+          ? 'Gracias, revisaremos el reporte.'
+          : 'No se pudo abrir el mail. Escribinos a $kSupportEmail.';
+    } else if (isBlocked) {
+      await blocked.unblock(m.email);
+      notice = 'Desbloqueaste a $name.';
+    } else {
+      await blocked.block(m.email);
+      notice = 'Bloqueaste a $name. No verás más sus mensajes.';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(notice, style: AppText.grotesk(size: 13)),
+      backgroundColor: AppColors.bgElev,
+    ));
   }
 
   String _timeLabel(int millis) {

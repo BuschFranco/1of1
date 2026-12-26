@@ -279,21 +279,23 @@ export function reviewWire(r: DbReview): Review {
 // ── Pickup / Chat ────────────────────────────────────────────────────────────
 
 /** Tipos de recompensa soportados. Extensible: agregar un string acá (y en el
- *  DTO de pickups) alcanza para que el resto del pipeline lo trate igual. */
+ *  DTO de pickups) alcanza para que el resto del pipeline lo trate igual.
+ *
+ *  Sin premios en dinero ni entrada paga (dic-2026): juntos son un concurso por
+ *  dinero para Google Play. `monetaria` y `precio_entrada` ya no están en las
+ *  listas, así que lo guardado o lo que mande una app vieja se descarta acá. */
 export const PICKUP_REWARD_TYPES = [
-  'monetaria',
+  'organizador',
   'indumentaria',
   'accesorios',
   'otro',
 ];
 
 export interface PickupReward {
-  /** 'monetaria' (amount) | 'indumentaria' | 'accesorios' (detail). */
+  /** 'organizador' | 'indumentaria' | 'accesorios' | 'otro'. */
   type: string;
-  /** Solo monetaria: monto en pesos (ARS), entero > 0. */
-  amount?: number;
-  /** Solo indumentaria/accesorios: qué es (remera, muñequeras, …). */
-  detail?: string;
+  /** Qué es (trofeo, remera, muñequeras, …). */
+  detail: string;
 }
 
 /** Normaliza el JSON de la columna `rewards` (puede venir de clientes viejos
@@ -308,18 +310,10 @@ export function rewardsFromDb(raw: unknown): PickupReward[] {
     const rec = r as Record<string, unknown>;
     const type = typeof rec.type === 'string' ? rec.type : '';
     if (!PICKUP_REWARD_TYPES.includes(type) || seen.has(type)) continue;
-    const reward: PickupReward = { type };
-    if (type === 'monetaria') {
-      const amount = Number(rec.amount);
-      if (!Number.isInteger(amount) || amount < 1) continue;
-      reward.amount = amount;
-    } else {
-      const detail = typeof rec.detail === 'string' ? rec.detail.trim() : '';
-      if (!detail) continue;
-      reward.detail = detail.slice(0, 40);
-    }
+    const detail = typeof rec.detail === 'string' ? rec.detail.trim() : '';
+    if (!detail) continue;
     seen.add(type);
-    out.push(reward);
+    out.push({ type, detail: detail.slice(0, 40) });
   }
   return out;
 }
@@ -333,16 +327,14 @@ export const PICKUP_SETTING_TYPES = [
   'nivel',
   'modalidad',
   'marca',
-  'precio_entrada',
 ];
 
 export interface PickupSetting {
   /** 'edad' (min años) | 'altura' (minCm) | 'peso' (maxKg) | 'nivel'
    *  (value: profesional|amateur) | 'modalidad' (value: competencia|casual) |
-   *  'marca' (brand, useKit) | 'precio_entrada' (min = monto en ARS). */
+   *  'marca' (brand, useKit). */
   type: string;
-  /** Edad mínima (años), altura mínima (cm), peso máximo (kg) o monto de
-   *  entrada (ARS) para precio_entrada. */
+  /** Edad mínima (años), altura mínima (cm) o peso máximo (kg). */
   min?: number;
   minCm?: number;
   maxKg?: number;
@@ -393,10 +385,6 @@ export function settingsFromDb(raw: unknown): PickupSetting[] {
           : ['competencia', 'casual'];
       if (!allowed.includes(value)) continue;
       setting.value = value;
-    } else if (type === 'precio_entrada') {
-      const min = int('min') ?? int('value');
-      if (min === undefined || min < 1 || min > 100000) continue;
-      setting.min = min;
     } else {
       // marca
       const brand =

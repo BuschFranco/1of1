@@ -27,7 +27,7 @@ const String kPrivacyPolicyUrl = 'https://buschfranco.github.io/1of1/privacidad'
 const String kTermsUrl = 'https://buschfranco.github.io/1of1/terminos';
 
 /// Fecha de última actualización de los documentos (mostrada al usuario).
-const String kLegalLastUpdated = '3 de noviembre de 2026';
+const String kLegalLastUpdated = '26 de diciembre de 2026';
 
 /// Política de Privacidad (resumen honesto de lo que la app hace hoy).
 const String kPrivacyPolicy = '''
@@ -158,6 +158,8 @@ ilegal, spam, acoso ni suplantación de identidad. Podés reportar contenido o
 usuarios inapropiados desde la app, y bloquear a otros usuarios. Revisamos los
 reportes y podemos eliminar contenido o suspender cuentas que violen estas
 reglas. No toleramos contenido abusivo.
+No está permitido usar la app para apostar ni para organizar partidos por dinero:
+los premios de un pickup no pueden ser en efectivo.
 
 UBICACIÓN Y SEGUNDO PLANO
 La detección de sesiones de juego usa tu ubicación, incluso en segundo plano si lo

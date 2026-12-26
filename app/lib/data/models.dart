@@ -272,32 +272,33 @@ class Friend {
 
 /// Recompensa de un pickup (opcional). El creador elige 1 o varios tipos a la
 /// vez (1 solo reward por tipo):
-/// - `monetaria`: premio en pesos (ARS), `amount` entero > 0.
-/// - `indumentaria` / `accesorios`: qué es (remera, short, muñequeras…), `detail`.
+/// - `organizador`: premio que pone quien arma el pickup (trofeo, medalla…).
+/// - `indumentaria` / `accesorios` / `otro`: qué es (remera, muñequeras…).
+///
+/// Sin premios en dinero ni entrada paga: Google Play los trata como concurso
+/// por dinero real. No volver a agregarlos sin revisar esa política.
 class PickupReward {
   final String type;
-  final int? amount;
   final String? detail;
 
-  const PickupReward({required this.type, this.amount, this.detail});
+  const PickupReward({required this.type, this.detail});
 
-  bool get isMonetary => type == 'monetaria';
-
-  /// Texto corto para mostrar ("$5000", "Remera", "Muñequeras").
-  String get label =>
-      isMonetary ? '\$${amount ?? 0}' : (detail ?? type);
+  /// Texto para mostrar ("Premio del organizador: Trofeo", "Remera").
+  String get label {
+    final d = detail ?? '';
+    if (type != 'organizador') return d.isEmpty ? type : d;
+    return d.isEmpty ? 'Premio del organizador' : 'Premio del organizador: $d';
+  }
 
   factory PickupReward.fromApi(Map<String, dynamic> json) {
     return PickupReward(
       type: (json['type'] as String?) ?? '',
-      amount: (json['amount'] as num?)?.toInt(),
       detail: (json['detail'] as String?)?.trim(),
     );
   }
 
   Map<String, dynamic> toApiJson() => {
         'type': type,
-        if (amount != null) 'amount': amount,
         if (detail != null && detail!.isNotEmpty) 'detail': detail,
       };
 }
@@ -310,7 +311,6 @@ class PickupReward {
 ///   (value: competencia|casual): variantes pick-one.
 /// - `marca` (brand + useKit): partido armado por una marca (y si se juega
 ///   con la indumentaria de la marca).
-/// - `precio_entrada` (min = monto en ARS): costo de la entrada al pickup.
 class PickupSetting {
   final String type;
   final int? min;
@@ -330,8 +330,6 @@ class PickupSetting {
     this.useKit = false,
   });
 
-  bool get isEntryPrice => type == 'precio_entrada';
-
   /// Si está bien formado (vale la pena mandarlo al server): los requisitos
   /// numéricos exigen su número y marca su nombre; nivel/modalidad su value.
   bool get isWellFormed {
@@ -347,14 +345,12 @@ class PickupSetting {
         return (value ?? '').isNotEmpty;
       case 'marca':
         return (brand ?? '').trim().isNotEmpty;
-      case 'precio_entrada':
-        return (min ?? 0) > 0;
     }
     return false;
   }
 
   /// Texto corto para mostrar ("+18 años", "Mín. 180 cm", "Solo
-  /// profesionales", "Partido de Nike", "$ 2.500", …).
+  /// profesionales", "Partido de Nike", …).
   String get label {
     switch (type) {
       case 'edad':
@@ -371,20 +367,8 @@ class PickupSetting {
         final b = (brand ?? '').trim();
         final base = b.isEmpty ? 'De marca' : 'Partido de $b';
         return useKit ? '$base · con indumentaria de la marca' : base;
-      case 'precio_entrada':
-        return '\$ ${_formatPrice(min ?? 0)}';
     }
     return type;
-  }
-
-  static String _formatPrice(int amount) {
-    final s = amount.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-      buf.write(s[i]);
-    }
-    return buf.toString();
   }
 
   factory PickupSetting.fromApi(Map<String, dynamic> json) {
@@ -443,7 +427,7 @@ class Pickup {
   /// invitación (respetando `maxPlayers`/`teamSize` server-side).
   final bool isPublic;
 
-  /// Recompensas (opcional): monetaria/indumentaria/accesorios, 1 por tipo.
+  /// Recompensas (opcional), 1 por tipo.
   final List<PickupReward> rewards;
 
   /// Configuraciones personalizadas (opcional, informativas): requisitos de
