@@ -263,6 +263,11 @@ Supabase ya no se usa (queda hasta apagarlo).
   `MainActivity`) para volver a probar lo que sale una sola vez.
 - **Solo vertical:** `screenOrientation="portrait"` en el manifest y
   `setPreferredOrientations` en `main.dart`. No hay layouts horizontales.
+- **Cerrar algo desde código: solo si es la ruta actual, y una vez.** Un pop de más
+  le llega a `MainShell` como un "atrás" y **minimiza la app** (pasaba al terminar
+  los permisos de Salud). Patrón: `PermissionsModal._close`. El tour es un overlay,
+  no una ruta: el atrás lo cierra `MainShell` con `closeAppTourOnBack`. Test:
+  `first_run_back_test.dart`.
 - **Restauración de estado:** Samsung mata el proceso seguido con la app atrás.
   `MaterialApp` tiene `restorationScopeId` y `MainShell` guarda pestaña y
   subpestañas (`RestorationMixin`), así que al volver seguís donde estabas. Si

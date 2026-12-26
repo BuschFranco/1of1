@@ -2,7 +2,7 @@ name: triplesapp
 description: "Basketball app - encontrá tu próxima cancha."
 publish_to: 'none'
 
-version: 1.2.1+9
+version: 1.2.2+10
 
 environment:
   sdk: ^3.11.5

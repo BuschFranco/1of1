@@ -127,9 +127,24 @@ class _PermissionsModalState extends State<PermissionsModal>
         widget.autoClose &&
         context.read<PlaySessionService>().healthEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.of(context).maybePop();
+        _close();
       });
     }
+  }
+
+  bool _closed = false;
+
+  /// Cierra ESTE modal, una sola vez.
+  ///
+  /// Al volver de los ajustes o de Health Connect `_refresh` corre más de una
+  /// vez y cada una pedía cerrar. El segundo pedido llegaba durante la animación
+  /// de salida (todavía `mounted`), lo recibía la pantalla de abajo como un
+  /// "atrás" y MainShell minimizaba la app justo al empezar el tour.
+  void _close() {
+    if (_closed || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _closed = true;
+    Navigator.of(context).pop();
   }
 
   Future<void> _activate(AppPerm p) async {
@@ -426,7 +441,7 @@ class _PermissionsModalState extends State<PermissionsModal>
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: _close,
           child: Text('Listo',
               style: AppText.grotesk(
                   size: 13,

@@ -65,6 +65,20 @@ class TourKeys {
 /// `crewActivityNotifier`.
 final ValueNotifier<int> appTourRequest = ValueNotifier<int>(0);
 
+/// Cierra el tour que esté en pantalla. False si no hay ninguno.
+///
+/// El botón atrás tiene que pasar por acá (lo llama `MainShell`): el tour es un
+/// `OverlayEntry`, no una ruta, así que un `PopScope` adentro no recibe nada y
+/// el atrás seguía de largo hasta minimizar la app.
+bool closeAppTourOnBack() {
+  final close = _closeActiveTour;
+  if (close == null) return false;
+  close();
+  return true;
+}
+
+VoidCallback? _closeActiveTour;
+
 /// Muestra el tour encima de todo (overlay raíz) y termina cuando el usuario
 /// lo completa o lo salta. Los pasos cuyo elemento no está en pantalla (p. ej.
 /// el ranking en modo offline) se saltean solos.
@@ -143,6 +157,7 @@ class _TourOverlayState extends State<_TourOverlay>
   @override
   void initState() {
     super.initState();
+    _closeActiveTour = _onBack;
     _from = _to = Rect.zero;
     _ctrl.value = 1;
     WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(0));
@@ -150,9 +165,13 @@ class _TourOverlayState extends State<_TourOverlay>
 
   @override
   void dispose() {
+    if (_closeActiveTour == _onBack) _closeActiveTour = null;
     _ctrl.dispose();
     super.dispose();
   }
+
+  /// Atrás de Android = saltar el tour.
+  void _onBack() => widget.onClose('back', _i < 0 ? 0 : _i);
 
   void _next() {
     if (_busy) return;
@@ -237,13 +256,7 @@ class _TourOverlayState extends State<_TourOverlay>
     final screen = MediaQuery.of(context).size;
     final pad = MediaQuery.of(context).padding;
 
-    return PopScope(
-      canPop: false,
-      // Back de Android = saltar el tour.
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.onClose('back', _i < 0 ? 0 : _i);
-      },
-      child: Material(
+    return Material(
         type: MaterialType.transparency,
         child: AnimatedBuilder(
           animation: _ctrl,
@@ -286,7 +299,6 @@ class _TourOverlayState extends State<_TourOverlay>
             );
           },
         ),
-      ),
     );
   }
 

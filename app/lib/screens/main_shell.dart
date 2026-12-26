@@ -551,6 +551,7 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
   /// anterior en vez de salir de la app. Devuelve true si consumió el gesto;
   /// false si no hay a dónde volver (recién ahí se permite salir).
   bool _handleBack() {
+    if (closeAppTourOnBack()) return true;
     if (_filtersOpen) {
       _closeFilters();
       return true;
