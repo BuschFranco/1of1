@@ -186,7 +186,7 @@
       { "heading": "Governing law", "body": "These terms are governed by the laws of the Argentine Republic. Any dispute will be submitted to the ordinary courts of the City of Buenos Aires, without prejudice to any consumer-protection rights recognized by the law of your country of residence." }
     ],
     "contactLabel": "Contact",
-    "email": "francobusch130@gmail.com",
+    "email": "contacto@buschfranco.com",
     "back": "BACK"
   },
   "deleteAccount": {
@@ -196,13 +196,13 @@
     "intro": "You can delete your 1of1 account and its associated data at any time, whether or not you have the app installed.",
     "sections": [
       { "heading": "From the app (instant)", "body": "Open 1of1 → Profile → Settings → Delete account. Confirm and your account is deleted right away, no waiting." },
-      { "heading": "Without access to the app", "body": "Email us at francobusch130@gmail.com from the same address you signed up with, subject \"Delete my account\". We process the request within 30 days and confirm by email once it's done." },
+      { "heading": "Without access to the app", "body": "Email us at contacto@buschfranco.com from the same address you signed up with, subject \"Delete my account\". We process the request within 30 days and confirm by email once it's done." },
       { "heading": "What gets deleted", "body": "Your profile (name, handle, photo, clan badge), your play-session history and stats, your court reviews, your friendships, the pickups you created and their chats, and the messages you sent. Health data (Health Connect) never left your phone, so there's nothing to delete on the server." },
       { "heading": "What may be kept briefly", "body": "Database backups may retain the information for a short period before being fully purged, and some records may be kept if required by law (e.g. fraud prevention)." },
       { "heading": "Google accounts", "body": "If you signed up with Google, deleting your 1of1 account doesn't affect your Google account. You can review the permissions you granted to 1of1 from your Google Account settings." }
     ],
     "contactLabel": "Contact",
-    "email": "francobusch130@gmail.com",
+    "email": "contacto@buschfranco.com",
     "back": "BACK"
   },
   "privacy": {
@@ -219,12 +219,12 @@
       { "heading": "News", "body": "The Games and News sections show basketball scores, stats and stories (NBA, WNBA and Liga Nacional) that our server fetches from ESPN and NewsData.io. We send none of your data to those services: the request is by league or game only." },
       { "heading": "How long we keep it", "body": "We keep your data while your account is active. If you delete your account, we remove it from our database; it may persist briefly in backups before being fully purged." },
       { "heading": "What other users see", "body": "Other users can see your name, handle, badge, and public stats. In pickup chats, participants see the messages you send and your handle. Your \"playing\" presence, court, and time are only shared if you enable those settings in Settings → Privacy (all off by default)." },
-      { "heading": "Your rights", "body": "You can access, correct, or delete your data. Settings → Delete Account removes your account and data from our database (you can also do this without the app: see \"Delete Account\"). Email francobusch130@gmail.com to exercise any right (Argentina's Law 25.326 and, depending on your jurisdiction, equivalent rights such as CCPA/CPRA in the US)." },
+      { "heading": "Your rights", "body": "You can access, correct, or delete your data. Settings → Delete Account removes your account and data from our database (you can also do this without the app: see \"Delete Account\"). Email contacto@buschfranco.com to exercise any right (Argentina's Law 25.326 and, depending on your jurisdiction, equivalent rights such as CCPA/CPRA in the US)." },
       { "heading": "Minors", "body": "The app is not directed at children under 13 and we do not knowingly collect their data. If you are a minor, use the app with your legal guardian's authorization." },
-      { "heading": "Changes", "body": "We may update this policy; we'll notify you within the app. If you have questions, email francobusch130@gmail.com." }
+      { "heading": "Changes", "body": "We may update this policy; we'll notify you within the app. If you have questions, email contacto@buschfranco.com." }
     ],
     "contactLabel": "Contact",
-    "email": "francobusch130@gmail.com",
+    "email": "contacto@buschfranco.com",
     "back": "BACK"
   }
 }

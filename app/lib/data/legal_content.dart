@@ -18,7 +18,7 @@ library;
 /// Email de contacto / soporte / ejercicio de derechos de datos. Debe ser una
 /// casilla monitoreada: las tiendas exigen responder reportes de contenido en
 /// ≤ 24 h y atender pedidos de datos (acceso / eliminación).
-const String kSupportEmail = 'francobusch130@gmail.com';
+const String kSupportEmail = 'contacto@buschfranco.com';
 
 /// URLs públicas de los documentos legales (sitio Astro en `web/`, publicado
 /// vía GitHub Pages por `.github/workflows/astro.yml`). La ficha de cada

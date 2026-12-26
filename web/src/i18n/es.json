@@ -186,7 +186,7 @@
       { "heading": "Ley aplicable y jurisdicción", "body": "Estos términos se rigen por las leyes de la República Argentina. Cualquier controversia se someterá a los tribunales ordinarios competentes de la Ciudad Autónoma de Buenos Aires, sin perjuicio de los derechos que la ley de tu país de residencia te reconozca como consumidor." }
     ],
     "contactLabel": "Contacto",
-    "email": "francobusch130@gmail.com",
+    "email": "contacto@buschfranco.com",
     "back": "VOLVER"
   },
   "deleteAccount": {
@@ -196,13 +196,13 @@
     "intro": "Podés eliminar tu cuenta de 1of1 y los datos asociados en cualquier momento, tengas la app instalada o no.",
     "sections": [
       { "heading": "Desde la app (inmediato)", "body": "Abrí 1of1 → Perfil → Ajustes → Eliminar cuenta. Confirmá y tu cuenta se borra al instante, sin esperar respuesta." },
-      { "heading": "Sin acceso a la app", "body": "Escribinos a francobusch130@gmail.com desde el mismo email con el que te registraste, con el asunto \"Eliminar mi cuenta\". Procesamos el pedido en un plazo de hasta 30 días y te confirmamos por mail cuando esté hecho." },
+      { "heading": "Sin acceso a la app", "body": "Escribinos a contacto@buschfranco.com desde el mismo email con el que te registraste, con el asunto \"Eliminar mi cuenta\". Procesamos el pedido en un plazo de hasta 30 días y te confirmamos por mail cuando esté hecho." },
       { "heading": "Qué se elimina", "body": "Tu perfil (nombre, handle, foto, insignia de clan), tu historial de sesiones de juego y estadísticas, tus reseñas de canchas, tus amistades, los pickups que creaste y sus chats, y los mensajes que enviaste. Los datos de salud (Health Connect) nunca salieron de tu teléfono, así que no hay nada que borrar del servidor." },
       { "heading": "Qué puede conservarse un tiempo", "body": "Las copias de seguridad de la base de datos pueden conservar la información por un período breve antes de eliminarse por completo, y algunos registros pueden retenerse si la ley lo exige (por ejemplo, para prevenir fraude)." },
       { "heading": "Cuentas de Google", "body": "Si te registraste con Google, eliminar tu cuenta de 1of1 no afecta tu cuenta de Google. Podés revisar los permisos que le diste a 1of1 desde la configuración de tu cuenta de Google." }
     ],
     "contactLabel": "Contacto",
-    "email": "francobusch130@gmail.com",
+    "email": "contacto@buschfranco.com",
     "back": "VOLVER"
   },
   "privacy": {
@@ -219,12 +219,12 @@
       { "heading": "Noticias", "body": "Las secciones de Partidos y Noticias muestran resultados, estadísticas y notas de básquet (NBA, WNBA y Liga Nacional) que nuestro servidor obtiene de ESPN y NewsData.io. Para eso no enviamos ningún dato tuyo a esos servicios: la consulta es solo por liga o por partido." },
       { "heading": "Cuánto tiempo los conservamos", "body": "Conservamos tus datos mientras tu cuenta esté activa. Si eliminás tu cuenta, los borramos de nuestra base; pueden persistir por un tiempo breve en copias de respaldo antes de eliminarse por completo." },
       { "heading": "Qué ven otros usuarios", "body": "Otros usuarios pueden ver tu nombre, handle, insignia y estadísticas públicas. En los chats de pickups, los participantes ven los mensajes que enviás y tu handle. Tu presencia \"jugando\", la cancha y el tiempo solo se comparten si activás esos permisos en Ajustes → Privacidad (todos vienen desactivados por defecto)." },
-      { "heading": "Tus derechos", "body": "Podés acceder, rectificar o eliminar tus datos. Desde Ajustes → Eliminar cuenta borrás tu cuenta y tus datos de nuestra base (también podés hacerlo sin la app: ver \"Eliminar cuenta\"). Escribinos a francobusch130@gmail.com para ejercer cualquier derecho (Ley 25.326 de Argentina y, según tu jurisdicción, derechos equivalentes como los de CCPA/CPRA en EE.UU.)." },
+      { "heading": "Tus derechos", "body": "Podés acceder, rectificar o eliminar tus datos. Desde Ajustes → Eliminar cuenta borrás tu cuenta y tus datos de nuestra base (también podés hacerlo sin la app: ver \"Eliminar cuenta\"). Escribinos a contacto@buschfranco.com para ejercer cualquier derecho (Ley 25.326 de Argentina y, según tu jurisdicción, derechos equivalentes como los de CCPA/CPRA en EE.UU.)." },
       { "heading": "Menores", "body": "La app no está dirigida a menores de 13 años y no recolectamos datos de ellos a sabiendas. Si sos menor de edad, usá la app con autorización de tu representante legal." },
-      { "heading": "Cambios", "body": "Podemos actualizar esta política; avisaremos dentro de la app. Ante dudas, escribinos a francobusch130@gmail.com." }
+      { "heading": "Cambios", "body": "Podemos actualizar esta política; avisaremos dentro de la app. Ante dudas, escribinos a contacto@buschfranco.com." }
     ],
     "contactLabel": "Contacto",
-    "email": "francobusch130@gmail.com",
+    "email": "contacto@buschfranco.com",
     "back": "VOLVER"
   }
 }
