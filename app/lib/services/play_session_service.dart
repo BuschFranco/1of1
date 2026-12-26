@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/health_summary.dart';
 import '../data/achievements.dart';
 import '../data/courts.dart';
 import '../data/play_detection.dart';
@@ -733,42 +734,10 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
 
   // ── Stats de salud agregadas (derivadas del log) ─────────────────────────
 
-  /// Cantidad de partidos con datos de salud (desde reloj/anillo).
-  int get healthMatches => _log.where((s) => s.hasHealth).length;
-
-  /// Suma total de calorías quemadas en todos los partidos con datos.
-  double get totalCalories =>
-      _log.fold(0.0, (sum, s) => sum + s.calories);
-
-  /// Suma total de pasos registrados.
-  int get totalSteps => _log.fold(0, (sum, s) => sum + s.steps);
-
-  /// Suma total de distancia en metros.
-  double get totalDistanceMeters =>
-      _log.fold(0.0, (sum, s) => sum + s.distance);
-
-  /// Frecuencia cardíaca máxima registrada.
-  int get maxHeartRate =>
-      _log.fold(0, (m, s) => s.maxHr != null && s.maxHr! > m ? s.maxHr! : m);
-
-  /// Minutos en zona alta (≥70% del pulso máximo) sumados en todas las
-  /// sesiones. Reemplaza en el perfil al pulso promedio (un promedio de
-  /// promedios que diluían las esperas) y a "calorías por sesión" (crecía con el
-  /// tiempo muerto). Antes ya se había sacado "calorías por minuto" por lo
-  /// mismo: dividir por la estadía mezcla esfuerzo con descansos.
-  int get totalIntenseMinutes => _log.fold(0, (sum, s) {
-        final z = s.hrZones;
-        if (z == null || z.length < 5) return sum;
-        return sum + (z[2] + z[3] + z[4]) ~/ 60;
-      });
-
-
-  /// True si hay stats de salud para mostrar (health activo + al menos un partido con datos).
-  /// Hay sesiones con datos de salud para resumir en el perfil. NO depende de
-  /// que Salud esté conectada AHORA: al reinstalar la app (o desconectar Salud)
-  /// la conexión se apaga, pero los datos ya guardados siguen siendo tuyos, y
-  /// antes la tarjeta desaparecía aunque hubiera historial.
-  bool get hasHealthStats => healthMatches > 0;
+  /// Hay sesiones con datos de salud para resumir en el perfil (ver
+  /// [HealthSummary]). NO depende de que Salud esté conectada AHORA: al
+  /// desconectarla los datos ya guardados siguen siendo tuyos.
+  bool get hasHealthStats => _log.any((s) => s.hasHealth);
 
   /// Evolución de los stats físicos de los últimos 7 días: una entrada por día
   /// (más viejo → más nuevo, hoy inclusive), agregando los partidos con datos
@@ -2701,6 +2670,8 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
     await _persistLog();
     await _persistStreak();
     notifyListeners();
+    // Lo restaurado viene sin salud (no se respalda): buscarla en el celu.
+    if (added > 0) unawaited(_backfillHealth());
     return added;
   }
 
@@ -2817,6 +2788,7 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
     _healthEnabled = true;
     await prefs.setBool(_kHealthEnabled, true);
     notifyListeners();
+    unawaited(_backfillHealth());
     return true;
   }
 
@@ -2940,30 +2912,82 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Si ya se recuperó la salud de los últimos 30 días en este celu.
+  String get _kHealthBackfilled => _k('health_backfilled_30d');
+
+  /// Vuelve a buscar la salud de TODO el último mes, no solo de las 48 h.
+  ///
+  /// La salud no se sube al servidor, así que al reinstalar el historial vuelve
+  /// sin pulso ni calorías. Pero el original sigue en Health Connect, que deja
+  /// leer hasta 30 días antes de haber concedido el permiso: con el horario de
+  /// cada sesión alcanza para completarla. Se llama al conectar Salud y al
+  /// restaurar sesiones del servidor.
+  Future<void> _backfillHealth() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kHealthBackfilled);
+    _lastHealthSweep = null;
+    // Con una pasada en curso, que arranque otra al terminar: la lista de
+    // sesiones acaba de cambiar.
+    if (_sweepingHealth) {
+      _sweepHealthAgain = true;
+      return;
+    }
+    await refreshRecentIncomplete();
+  }
+
+  bool _sweepingHealth = false;
+  bool _sweepHealthAgain = false;
+
   // Throttle de la pasada de re-lectura del historial (una cada 5 min basta:
   // el reloj no sincroniza más seguido y cada pasada son varias lecturas).
   DateTime? _lastHealthSweep;
 
-  /// Re-lee TODOS los partidos recientes (48 h) que quedaron con calorías o
-  /// distancia en 0. Se dispara al abrir la app y al volver del background,
+  /// Re-lee TODOS los partidos recientes que quedaron con calorías o distancia
+  /// en 0: 48 h normalmente, 30 días la primera vez (ver [_backfillHealth]). Se dispara al abrir la app y al volver del background,
   /// así el historial se completa solo cuando el reloj sincroniza, sin que el
   /// usuario tenga que abrir cada detalle.
   Future<void> refreshRecentIncomplete() async {
-    if (!_healthEnabled) return;
+    if (!_healthEnabled || _sweepingHealth) return;
     final now = DateTime.now();
     if (_lastHealthSweep != null &&
         now.difference(_lastHealthSweep!) < const Duration(minutes: 5)) {
       return;
     }
     _lastHealthSweep = now;
-    final cutoff =
-        now.subtract(const Duration(hours: 48)).millisecondsSinceEpoch;
-    // Copia: refreshHealthFor muta _log por índice mientras iteramos.
-    final targets = _log
-        .where((e) => e.healthIncomplete && e.endedAtMillis >= cutoff)
-        .toList();
-    for (final s in targets) {
-      await refreshHealthFor(s);
+    _sweepingHealth = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final flag = _kHealthBackfilled; // la clave depende del usuario actual
+      final backfilled = prefs.getBool(flag) ?? false;
+      final cutoff = now
+          .subtract(backfilled
+              ? const Duration(hours: 48)
+              : const Duration(days: kHealthSummaryDays))
+          .millisecondsSinceEpoch;
+      // Copia: refreshHealthFor muta _log por índice mientras iteramos.
+      final targets = _log
+          .where((e) => e.healthIncomplete && e.endedAtMillis >= cutoff)
+          .toList();
+      for (final s in targets) {
+        await refreshHealthFor(s);
+      }
+      // Hecho solo si de verdad se pudo leer: sin permiso Health Connect
+      // devuelve vacío sin avisar, y marcarlo dejaría el mes perdido. Sin
+      // sesiones tampoco: puede faltar que lleguen las del servidor.
+      if (!backfilled &&
+          targets.isNotEmpty &&
+          !_sweepHealthAgain &&
+          flag == _kHealthBackfilled &&
+          await _health.hasPermissions()) {
+        await prefs.setBool(flag, true);
+      }
+    } finally {
+      _sweepingHealth = false;
+    }
+    if (_sweepHealthAgain) {
+      _sweepHealthAgain = false;
+      _lastHealthSweep = null;
+      await refreshRecentIncomplete();
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../data/health_summary.dart';
 import '../data/achievements.dart';
 import '../data/cosmetics.dart';
 import '../data/courts.dart';
@@ -1179,7 +1180,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 3),
           Text(subtitle,
-              style: AppText.grotesk(size: 9, color: AppColors.white(0.3))),
+              style: AppText.grotesk(size: 11, color: AppColors.white(0.5))),
         ],
       ),
     );
@@ -1228,6 +1229,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             item('Qué es',
                 'Todo lo que dejás en la cancha: pulso, calorías, pasos y distancia de cada sesión. Así ves cuánto laburaste de verdad.'),
+            item('Qué período suma',
+                'Tus últimos $kHealthSummaryDays días, solo las sesiones que jugaste con el reloj. Estos datos no salen de tu celu: si reinstalás la app, los volvemos a leer de Health Connect.'),
             item('Minutos muy intensos',
                 'Una sesión incluye esperas y descansos entre partidos. Por eso, en vez de un pulso promedio (que los descansos bajan), contamos los minutos que estuviste por encima del 70% de tu pulso máximo: es lo que realmente jugaste fuerte. Tu máximo de referencia sale de tu edad.'),
             item('Jugá con tu reloj o banda',
@@ -1371,7 +1374,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return rows;
   }
 
+  /// Tarjeta "Estado": últimos 30 días (ver [HealthSummary]).
   Widget _healthStatsCard(PlaySessionService ps) {
+    final h = HealthSummary.from(ps.log);
     final stat = _qStat;
 
     // Formateo de distancia: metros a km con 1 decimal.
@@ -1392,24 +1397,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     // Solo métricas con dato (lo que esté en 0/null no se muestra).
     final cells = <Widget>[
-      if (ps.totalCalories > 0)
-        stat('Calorías', '${ps.totalCalories.round()}', 'total',
+      if (h.calories > 0)
+        stat('Calorías', '${h.calories.round()}', 'kcal',
             Icons.local_fire_department, const Color(0xFFFF6B1A)),
-      if (ps.totalIntenseMinutes > 0)
-        stat('Intensidad', '${ps.totalIntenseMinutes}', 'min', Icons.whatshot,
+      if (h.intenseMinutes > 0)
+        stat('Intensidad', '${h.intenseMinutes}', 'min', Icons.whatshot,
             const Color(0xFFF97316)),
-      if (ps.maxHeartRate > 0)
-        stat('Cardíaco', '${ps.maxHeartRate}', 'máx', Icons.monitor_heart,
+      if (h.maxHr > 0)
+        stat('Cardíaco', '${h.maxHr}', 'máx', Icons.monitor_heart,
             const Color(0xFFF43F5E)),
-      if (ps.totalSteps > 0)
-        stat('Pasos', fmtSteps(ps.totalSteps), 'total', Icons.directions_walk,
+      if (h.steps > 0)
+        stat('Pasos', fmtSteps(h.steps), '', Icons.directions_walk,
             const Color(0xFF22C55E)),
-      if (ps.totalDistanceMeters > 0)
-        stat('Distancia', fmtDistance(ps.totalDistanceMeters), 'total',
+      if (h.distance > 0)
+        stat('Distancia', fmtDistance(h.distance), '',
             Icons.straighten, const Color(0xFF3B82F6)),
     ];
-    if (cells.isEmpty) return const SizedBox.shrink();
-    final rows = _gridRows(cells);
+    // Hay datos pero ninguno del período: se dice, en vez de hacer desaparecer
+    // la tarjeta.
+    final rows = cells.isEmpty
+        ? [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Jugá con el reloj puesto para ver tu estado.',
+                    style: AppText.grotesk(
+                        size: 13, color: AppColors.white(0.6))),
+              ),
+            ),
+          ]
+        : _gridRows(cells);
 
     return Container(
       decoration: BoxDecoration(
@@ -1422,7 +1440,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _cardHeader(
             Icons.favorite,
             'Estado',
-            'Todo lo que dejaste en la cancha',
+            'Últimos $kHealthSummaryDays días · ${h.sessions} '
+                '${h.sessions == 1 ? 'sesión' : 'sesiones'} con reloj',
             afterTitle: GestureDetector(
               onTap: () => _showHealthInfo(context),
               behavior: HitTestBehavior.opaque,

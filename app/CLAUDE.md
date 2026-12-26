@@ -604,6 +604,11 @@ Si lo hacés, cambiá **de forma consistente**:
   reloj no manda calorías, se estiman desde su pulso (Keytel) con el peso y el
   sexo del usuario, que son opcionales y se guardan SOLO en el celu
   (`Session.setBody`).
+- **La salud del perfil ("Estado") son los últimos 30 días**, no un total
+  histórico (`data/health_summary.dart`). Como no se respalda, un total cambiaría
+  de sentido al reinstalar. Al conectar Salud o restaurar el historial,
+  `_backfillHealth` la vuelve a leer de Health Connect usando el horario de cada
+  sesión; 30 días es el tope que da Android.
 - **Datos por usuario:** cualquier estado local nuevo debe ir namespaced por
   `userKey` (patrón `base::$userKey`) para no filtrarse entre cuentas. Al cerrar
   sesión, limpialo (`resetForLogout` / `clearForLogout`).
