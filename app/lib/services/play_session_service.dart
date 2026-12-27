@@ -1779,6 +1779,19 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Otorga un título exclusivo (no sale de las estadísticas) y lo sube.
+  Future<void> grantExclusive(GameTitle t) async {
+    var nuevo = false;
+    for (final id in t.requires) {
+      if (_unlockedBadges.add(id)) nuevo = true;
+    }
+    if (!nuevo) return;
+    await _persistBadges();
+    _emit(RewardEvent.title(t));
+    notifyListeners();
+    _flush();
+  }
+
   Future<void> _persistBadges() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_kBadges, _unlockedBadges.toList());

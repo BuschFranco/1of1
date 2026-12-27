@@ -15,6 +15,7 @@ import { PickupsModule } from './pickups/pickups.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { RankingsModule } from './rankings/rankings.module';
 import { SyncModule } from './sync/sync.module';
+import { TestingModule } from './testing/testing.module';
 import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
@@ -36,6 +37,7 @@ import { UploadsModule } from './uploads/uploads.module';
     RankingsModule,
     UploadsModule,
     HealthModule,
+    TestingModule,
   ],
 })
 export class AppModule {}

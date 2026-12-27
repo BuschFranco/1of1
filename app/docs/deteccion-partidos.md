@@ -273,7 +273,7 @@ SharedPreferences para que el callback sepa qué hacer sin memoria compartida.
 | **Timeout pregunta** | 100017 | Al preguntar, a +20 min | Si nadie respondió (el flag sigue en la sesión activa): cierra y GUARDA la sesión con el momento de la pregunta como fin, snooze 2 h 30 min de la cancha, notifica "Cerramos tu sesión de juego". |
 | **Reenganche** | 100020 | Al loguear y al tocar el switch, **periódica 4 h** | Ver §5.6. **No toma GPS ni red**: solo lee prefs. |
 | **Cierre duro 4h** | 100018 | Al responder "Sí", a +1 h de juego neto | Cierra y GUARDA el partido (pendiente de resultado) con el tope como fin, snooze 2 h 30 min, notifica "Llegaste al tiempo límite". |
-| **Salida del dwell** | 100020 | Al salir del radio con permanencia sembrada, a +1 min | Confirma con GPS que seguís afuera (sin fix NO cancela) → cancela el arranque pendiente y las dos notificaciones de la permanencia. Ver §8.1.4. |
+| **Salida del dwell** | 100021 | Al salir del radio con permanencia sembrada, a +1 min | Confirma con GPS que seguís afuera (sin fix NO cancela) → cancela el arranque pendiente y las dos notificaciones de la permanencia. Ver §8.1.4. |
 
 Detalle importante del arranque en background: la sesión que escribe la
 alarma va **sin** `lastSeenMillis` a propósito. Su ausencia le dice a
@@ -337,6 +337,9 @@ despertar a la app en dos días es una alarma del SO.
   `play_nudge_last`, `play_nudge_ctx` (cancha habitual + racha, para
   personalizar) y `play_nudge_enabled` (el switch, en Perfil → Privacidad).
 - Se cancela en `cancelAllPlayAlarms()` con el logout, junto con `kBgUserKey`.
+- **Temporal:** mientras dure la prueba cerrada de Play, este mismo tick manda el
+  recordatorio a testers (`tester_campaign.dart`), que ese día reemplaza al de
+  reenganche. Cómo quitarlo: `docs/play-store/prueba-cerrada.md`.
 
 ## 6. Reconciliación: cómo se sincronizan los isolates
 

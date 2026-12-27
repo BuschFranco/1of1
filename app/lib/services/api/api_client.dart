@@ -558,6 +558,10 @@ class ApiClient {
         if (since != null && since.isNotEmpty) 'since': since,
       }));
 
+  /// ¿Está prendida la prueba cerrada de Play? (ver `tester_campaign.dart`).
+  Future<bool> testCampaignActive() async =>
+      (await _map(_send('GET', '/testing')))['active'] == true;
+
   /// Ranking global del período: {players: top50, clans: top50, me: {...}}.
   /// [since] ISO obligatorio (semana/mes/temporada).
   Future<Map<String, dynamic>> globalRanking(String since) =>

@@ -12,6 +12,7 @@ import 'api/api_client.dart';
 import 'alarm_log.dart';
 import 'api/api_config.dart';
 import 'notifications_service.dart';
+import 'tester_campaign.dart';
 
 /// Arranque/cierre AUTOMÁTICO del partido en segundo plano con alarmas exactas
 /// del sistema (android_alarm_manager_plus). Android dispara los callbacks en un
@@ -1841,6 +1842,13 @@ Future<void> alarmNudgeCallback() async {
   final uk = prefs.getString(kBgUserKey) ?? '';
   if (uk.isEmpty) return;
 
+  final now = DateTime.now();
+  if (now.hour < kNudgeHourFrom || now.hour >= kNudgeHourTo) return;
+
+  // TEMPORAL (prueba cerrada): ese día va el aviso a testers y no este. Se
+  // apoya en esta alarma porque necesita lo mismo: un tick por día en la franja.
+  if (await maybeShowTesterReminder(prefs, uk, now)) return;
+
   if (!(prefs.getBool(bgNsKey(kNudgeEnabledBase, uk)) ?? true)) return;
 
   // Nunca jugó: "hace 2 días que no jugás" sería mentira. Ese caso es
@@ -1850,9 +1858,6 @@ Future<void> alarmNudgeCallback() async {
 
   final stage = prefs.getInt(bgNsKey(kNudgeStageBase, uk)) ?? 0;
   if (stage >= kNudgeDaysSteps.length) return;
-
-  final now = DateTime.now();
-  if (now.hour < kNudgeHourFrom || now.hour >= kNudgeHourTo) return;
 
   // Ya se avisó hoy: con período de 4 h entra más de un tick en la ventana.
   final lastNudge = prefs.getInt(bgNsKey(kNudgeLastBase, uk)) ?? 0;

@@ -10,6 +10,10 @@ const String kStopAction = 'stop_now';
 /// Id de la acción "PAUSAR/REANUDAR" (alterna la pausa del cronómetro).
 const String kPauseAction = 'toggle_pause';
 
+/// Id de la acción "No recordarme más" del aviso a testers (temporal, ver
+/// `tester_campaign.dart`).
+const String kTesterMuteAction = 'tester_mute';
+
 /// Id de la acción "NO JUEGO" (declina la cuenta regresiva y silencia el
 /// detector de esa cancha por una hora).
 const String kDeclineAction = 'decline_dwell';
@@ -69,6 +73,7 @@ class NotificationsService {
   /// Aviso de reenganche ("hace 2 días que no jugás"). Id fijo para que los
   /// avisos de distintas etapas se reemplacen entre sí en vez de apilarse.
   static const int _nudgeId = 100003;
+  static const int _testerId = 100004;
 
   /// Lo invoca el handler de la acción "EMPEZAR YA" (con el proceso vivo). Lo
   /// cablea SyncCoordinator para llamar a `PlaySessionService.startNow()`.
@@ -77,6 +82,11 @@ class NotificationsService {
   /// Lo invoca el handler de la acción "DETENER". Lo cablea SyncCoordinator
   /// para llamar a `PlaySessionService.stopNow()`.
   VoidCallback? onStopAction;
+
+  /// "No recordarme más" del aviso a testers. Si la app estaba cerrada, queda
+  /// en [testerMutePending] hasta que el coordinador lo lea.
+  VoidCallback? onTesterMuteAction;
+  bool testerMutePending = false;
 
   /// Lo invoca el handler de la acción "PAUSAR/REANUDAR". Lo cablea
   /// SyncCoordinator para llamar a `PlaySessionService.togglePause()`.
@@ -182,6 +192,7 @@ class NotificationsService {
   void _onResponse(NotificationResponse response) {
     if (response.actionId == kStartNowAction) onStartNowAction?.call();
     if (response.actionId == kStopAction) onStopAction?.call();
+    if (response.actionId == kTesterMuteAction) onTesterMuteAction?.call();
     if (response.actionId == kPauseAction) onPauseAction?.call();
     if (response.actionId == kDeclineAction) onDeclineAction?.call();
     if (response.actionId == kConfirmYesAction) onConfirmYesAction?.call();
@@ -243,6 +254,10 @@ class NotificationsService {
       // capturamos el id para enrutar al chat en cuanto se cablee el listener.
       try {
         final launch = await _plugin.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp == true &&
+            launch?.notificationResponse?.actionId == kTesterMuteAction) {
+          testerMutePending = true;
+        }
         final payload = launch?.notificationResponse?.payload;
         if (launch?.didNotificationLaunchApp == true && payload != null) {
           if (payload == kPowerSavePayload) {
@@ -466,6 +481,31 @@ class NotificationsService {
         ),
       );
       await _plugin.show(_nudgeId, title, body, details);
+    } catch (_) {/* ignorar */}
+  }
+
+  /// Recordatorio diario a los testers de la prueba cerrada. En canal propio
+  /// para que silenciarlo no apague ningún otro aviso.
+  Future<void> showTesterReminder(String title, String body) async {
+    if (!_ready) await init();
+    if (!_ready) return;
+    try {
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'tester',
+          'Prueba de 1of1',
+          channelDescription: 'Recordatorio diario mientras dura la prueba',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          autoCancel: true,
+          styleInformation: BigTextStyleInformation(body),
+          actions: const <AndroidNotificationAction>[
+            AndroidNotificationAction(kTesterMuteAction, 'NO RECORDARME MÁS',
+                showsUserInterface: true),
+          ],
+        ),
+      );
+      await _plugin.show(_testerId, title, body, details);
     } catch (_) {/* ignorar */}
   }
 

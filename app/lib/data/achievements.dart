@@ -488,8 +488,12 @@ class GameTitle {
   final List<String> requires; // ids de logros requeridos
   final TitleRarity rarity;
 
+  /// No se consigue jugando: se otorga una vez y, a quien no lo tiene, ni se
+  /// le muestra (sería un candado imposible de abrir).
+  final bool exclusive;
+
   const GameTitle(this.name, this.requires,
-      {this.rarity = TitleRarity.comun});
+      {this.rarity = TitleRarity.comun, this.exclusive = false});
 
   bool unlocked(PlayStats s) =>
       requires.every((id) => achievementById(id)?.unlocked(s) ?? false);
@@ -503,6 +507,7 @@ class GameTitle {
   /// Texto "Se desbloquea al conseguir el logro X" / "los logros X, Y y Z".
   String get unlockDesc {
     if (requires.isEmpty) return 'Disponible desde el inicio.';
+    if (exclusive) return 'Exclusivo de quienes probaron 1of1 antes de salir.';
     final names = requires
         .map((id) => achievementById(id)?.name ?? id)
         .map((n) => '"$n"')
@@ -582,7 +587,20 @@ const List<GameTitle> kTitles = [
       ['level_40', 'play_200'], rarity: TitleRarity.legendario),
   GameTitle('Inalcanzable',
       ['level_50', 'wins_200', 'hours_100'], rarity: TitleRarity.legendario),
+  // ── Exclusivos ───────────────────────────────────────────────────────────
+  GameTitle('Tester fundador', [kTesterBadge],
+      rarity: TitleRarity.legendario, exclusive: true),
 ];
+
+/// Insignia de quien completó la prueba cerrada (ver `tester_campaign.dart`).
+/// No está en [kAchievements] a propósito: no se gana con estadísticas.
+const String kTesterBadge = 'tester_fundador';
+
+/// Títulos que se le muestran a quien tiene estas insignias.
+List<GameTitle> visibleTitles(Set<String> badges) => [
+      for (final t in kTitles)
+        if (!t.exclusive || t.requires.every(badges.contains)) t,
+    ];
 
 /// Busca un título por su nombre (para resolver su rareza/color al mostrarlo).
 GameTitle? titleByName(String name) {

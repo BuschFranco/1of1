@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:native_geofence/native_geofence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/achievements.dart';
 import '../data/courts.dart';
 import 'analytics_service.dart';
 import 'api/api_client.dart';
@@ -19,6 +20,7 @@ import 'pickups_provider.dart';
 import 'play_session_service.dart';
 import 'session.dart';
 import 'session_alarms.dart';
+import 'tester_campaign.dart';
 
 /// Conecta la sesión del usuario con el detector de partidos
 /// ([PlaySessionService]) y el catálogo de canchas ([CourtsProvider]).
@@ -202,6 +204,8 @@ class SyncCoordinator with WidgetsBindingObserver {
     // Botones de la notificación → arrancan/detienen/pausan el partido (vivo).
     NotificationsService.instance.onStartNowAction = () => _play.startNow();
     NotificationsService.instance.onStopAction = () => _play.stopNow();
+    NotificationsService.instance.onTesterMuteAction = () => unawaited(
+        muteTesterReminder(_historyUserKey).then((_) => _syncNudge()));
     NotificationsService.instance.onPauseAction = () => _play.togglePause();
     NotificationsService.instance.onDeclineAction =
         () => unawaited(_play.declineDwell());
@@ -281,6 +285,14 @@ class SyncCoordinator with WidgetsBindingObserver {
     _syncRetryTimer();
     if (state == AppLifecycleState.resumed && _session.offline) {
       unawaited(_session.reconnect());
+    }
+    // El proceso puede seguir vivo días: sin esto, no se enteraría del cambio.
+    final last = _testerCheckedAt;
+    if (state == AppLifecycleState.resumed &&
+        _session.profile != null &&
+        last != null &&
+        DateTime.now().difference(last).inHours >= 3) {
+      unawaited(_syncTester(_historyUserKey));
     }
   }
 
@@ -416,7 +428,9 @@ class SyncCoordinator with WidgetsBindingObserver {
   /// dio background nunca recibiría el aviso, que es justo el que más lejos
   /// está de volver a la cancha.
   Future<void> _syncNudge() async {
-    final on = _session.profile != null && _play.nudgeEnabled;
+    final uk = _historyUserKey;
+    final tester = uk.isNotEmpty && await testerReminderOn(uk);
+    final on = _session.profile != null && (_play.nudgeEnabled || tester);
     if (!on) {
       if (_nudgeOn) {
         _nudgeOn = false;
@@ -428,6 +442,28 @@ class SyncCoordinator with WidgetsBindingObserver {
       _nudgeOn = true;
       unawaited(scheduleNudge().onError((_, _) => _nudgeOn = false));
     }
+  }
+
+  DateTime? _testerCheckedAt;
+
+  /// TEMPORAL (prueba cerrada de Play): consulta si está prendida, lleva la
+  /// cuenta de días y da el título al completarla. Ver `tester_campaign.dart`.
+  Future<void> _syncTester(String userKey) async {
+    _testerCheckedAt = DateTime.now();
+    bool? active;
+    try {
+      active = await ApiClient().testCampaignActive();
+    } catch (_) {/* sin red: vale lo último que se supo */}
+    if (NotificationsService.instance.testerMutePending) {
+      NotificationsService.instance.testerMutePending = false;
+      await muteTesterReminder(userKey);
+    }
+    final done = await syncTester(userKey, active: active);
+    // Pudo cerrar sesión o cambiar de cuenta mientras respondía el servidor.
+    if (_session.profile == null || _historyUserKey != userKey) return;
+    final title = titleByName('Tester fundador');
+    if (done && title != null) await _play.grantExclusive(title);
+    await _syncNudge();
   }
 
   Future<void> _syncGeofences() async {
@@ -620,6 +656,7 @@ class SyncCoordinator with WidgetsBindingObserver {
     // Después del restore: recién ahí `startTracking` dejó el userKey para los
     // isolates y se sembró la fecha de la última sesión.
     unawaited(tracking.then((_) => _syncNudge()));
+    unawaited(tracking.then((_) => _syncTester(userKey)));
     // Avisar decisiones de moderación sobre las canchas que propuso el usuario
     // (se aprobaron/rechazaron desde la última vez que abrió la app).
     unawaited(_checkCourtDecisions(userKey));

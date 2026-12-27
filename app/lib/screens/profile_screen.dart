@@ -2007,12 +2007,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _titlesSection(Profile profile) {
     const preview = 5;
-    final extra = kTitles.length - preview;
+    final titles =
+        visibleTitles(context.watch<PlaySessionService>().unlockedBadges);
+    final extra = titles.length - preview;
     return Column(
       children: [
         _sectionCard([
-          for (var i = 0; i < kTitles.length && i < preview; i++)
-            _titleRow(kTitles[i], profile),
+          for (var i = 0; i < titles.length && i < preview; i++)
+            _titleRow(titles[i], profile),
         ]),
         if (extra > 0) ...[
           const SizedBox(height: 6),
@@ -2026,8 +2028,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _showSheet('Títulos', (ctx) {
       final profile =
           ctx.watch<Session>().profile ?? const Profile(name: '');
+      final badges = ctx.watch<PlaySessionService>().unlockedBadges;
       return [
-        _sectionCard([for (final t in kTitles) _titleRow(t, profile)]),
+        _sectionCard(
+            [for (final t in visibleTitles(badges)) _titleRow(t, profile)]),
       ];
     });
   }
