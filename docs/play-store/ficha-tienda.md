@@ -93,7 +93,7 @@ cancha, armá tu partido y hacé que cuente.
 |---|---|---|
 | Ícono de Play Store | 512×512 px | ✅ **Listo**: [`assets/icon-512.png`](assets/icon-512.png) |
 | Feature graphic (banner) | 1024×500 px | ✅ **Listo**: [`assets/feature-graphic-1024x500.png`](assets/feature-graphic-1024x500.png) |
-| Capturas de pantalla | Mín. 2, máx. 8 (teléfono obligatorio) | ⏳ Pendiente — necesita capturas reales del celu. Ver `assets/README.md` |
+| Capturas de pantalla | Mín. 2, máx. 8 (teléfono obligatorio) | ✅ **Listas** (4): `assets/screenshots/`. Ver `assets/README.md` |
 
 ## Fuentes del research de ASO
 
