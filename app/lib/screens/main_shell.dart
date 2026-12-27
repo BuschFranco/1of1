@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/court_filters.dart';
 import '../services/analytics_service.dart';
 import '../services/app_loading_state.dart';
 import '../services/courts_provider.dart';
@@ -14,11 +15,14 @@ import '../widgets/app_loader.dart';
 import '../widgets/app_tour.dart';
 import '../widgets/permissions_modal.dart';
 import '../widgets/app_tab_bar.dart';
+import '../widgets/court_lines.dart';
+import '../widgets/court_photo_flight.dart';
 import '../widgets/form_style.dart';
 import '../widgets/match_status_pill.dart';
 import '../widgets/offline_pill.dart';
 import '../widgets/pressable_widget.dart';
 import '../widgets/reward_banner.dart';
+import '../widgets/session_reward_sheet.dart';
 import 'create_screen.dart';
 import 'detail_screen.dart';
 import 'filters_screen.dart';
@@ -430,6 +434,10 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
 
   String? _detailCourtId;
   bool _filtersOpen = false;
+
+  /// Filtros del mapa: los comparten los chips del mapa y la pantalla de
+  /// filtros. No se guardan entre sesiones.
+  CourtFilters _filters = const CourtFilters();
   bool _resultPromptOpen = false;
 
   // +1 → new screen enters from the right (going "forward"),
@@ -645,19 +653,99 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
     }
   }
 
+  /// Foto en viaje entre la tarjeta y el detalle (null = ninguna).
+  CourtPhotoFlight? _flight;
+
+  /// El detalle se abrió o se cierra con la foto volando: entonces la pantalla
+  /// solo aparece, sin deslizarse (dos movimientos a la vez marean).
+  bool _detailFades = false;
+
+  /// Abriendo con la foto en vuelo: el texto espera a que ella casi llegue y
+  /// recién entonces entra.
+  bool _contentLate = false;
+
+  void _setFlight(CourtPhotoFlight? f, [String? id]) {
+    _flight = f;
+    CourtPhoto.flying.value =
+        f == null ? const {} : {'home:$id', 'list:$id', 'detail:$id'};
+  }
+
+  /// La foto de la tarjeta de [id], si está a la vista en la pestaña actual.
+  ({Rect rect, SlantClipper slant})? _cardPhoto(String id) {
+    final p = CourtPhoto.find('${_tab.name}:$id');
+    if (p == null) return null;
+    return p.rect.overlaps(Offset.zero & MediaQuery.of(context).size)
+        ? p
+        : null;
+  }
+
   void _openDetail(String id) {
+    final reduce = MediaQuery.of(context).disableAnimations;
+    final from = reduce ? null : _cardPhoto(id);
+    final court = context
+        .read<CourtsProvider>()
+        .courts
+        .where((c) => c.id == id)
+        .firstOrNull;
     setState(() {
       _slideDir = 1;
       _detailCourtId = id;
+      _detailFades = reduce || (from != null && court != null);
+      _contentLate = !reduce && _detailFades;
+      if (from != null && court != null) {
+        _setFlight(
+          CourtPhotoFlight(
+            url: court.img,
+            from: from,
+            to: (
+              rect: Rect.fromLTWH(0, 0, MediaQuery.of(context).size.width,
+                  kDetailPhotoHeight),
+              slant: kDetailPhotoSlant,
+            ),
+            opening: true,
+          ),
+          id,
+        );
+      }
     });
     // Refresca presencia para "Jugando ahora" en el detalle.
     context.read<ProfilesProvider>().load();
   }
 
-  void _closeDetail() => setState(() {
-        _slideDir = -1;
-        _detailCourtId = null;
-      });
+  void _closeDetail() {
+    final id = _detailCourtId;
+    if (id == null) return;
+    final reduce = MediaQuery.of(context).disableAnimations;
+    setState(() {
+      _slideDir = -1;
+      _detailCourtId = null;
+      final going = _flight;
+      if (going != null) {
+        // Se arrepintió a mitad de camino: vuelve desde donde está.
+        if (going.opening) _flight = going.reversed();
+        return;
+      }
+      final card = reduce ? null : _cardPhoto(id);
+      final photo = CourtPhoto.find('detail:$id');
+      // Si ya bajó, la foto no está a la vista y no hay desde dónde volar.
+      final fly = card != null && photo != null && photo.rect.bottom > 200;
+      _detailFades = reduce || fly;
+      _contentLate = false;
+      if (fly) {
+        final url = context
+            .read<CourtsProvider>()
+            .courts
+            .where((c) => c.id == id)
+            .firstOrNull
+            ?.img;
+        _setFlight(
+          CourtPhotoFlight(
+              url: url ?? '', from: card, to: photo, opening: false),
+          id,
+        );
+      }
+    });
+  }
 
   void _openFilters() => setState(() {
         _slideDir = 1;
@@ -673,19 +761,35 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
   void _showOnMap(String courtId) => setState(() {
         _slideDir = -1;
         _detailCourtId = null;
+        _detailFades = false;
+        _setFlight(null);
         _filtersOpen = false;
         _previousTab = _tab;
         _tab = AppTab.home;
         _focusCourtId = courtId;
+        // Si los filtros del mapa la esconden, se sacan: pidió ver ESTA.
+        final hidden = context
+            .read<CourtsProvider>()
+            .courts
+            .any((c) => c.id == courtId && !_filters.matches(c));
+        if (hidden) _filters = CourtFilters(near: _filters.near);
       });
 
-  Widget _slideTransition(Widget child, Animation<double> animation, Key currentKey) {
+  Widget _slideTransition(Widget child, Animation<double> animation, Key currentKey,
+      {bool still = false}) {
     final incoming = child.key == currentKey;
-    final beginX = (incoming ? _slideDir : -_slideDir) * 0.22;
+    final beginX = still ? 0.0 : (incoming ? _slideDir : -_slideDir) * 0.22;
+    // Con la foto volando, el contenido entra subiendo cuando ella casi llegó (la
+    // animación ya viene con su curva: .8 es más o menos el 40 % del tiempo), y
+    // al cerrar se va antes de que ella vuelva a la tarjeta.
+    final rise = still && _flight != null ? 0.03 : 0.0;
     return FadeTransition(
-      opacity: animation,
+      opacity: still
+          ? animation.drive(
+              CurveTween(curve: Interval(_contentLate ? .8 : .15, 1)))
+          : animation,
       child: SlideTransition(
-        position: Tween<Offset>(begin: Offset(beginX, 0), end: Offset.zero)
+        position: Tween<Offset>(begin: Offset(beginX, rise), end: Offset.zero)
             .animate(animation),
         child: child,
       ),
@@ -729,11 +833,25 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
         gamePoints: (res?['gamePts'] as List?)?.cast<int>(),
         gameFormats: (res?['gameFmt'] as List?)?.cast<int>(),
       );
-      if (res?['viewDetail'] == true && mounted) {
-        final updated = play.log.firstWhere(
-          (e) => e.endedAtMillis == s.endedAtMillis,
-          orElse: () => s,
+      final updated = play.log.firstWhere(
+        (e) => e.endedAtMillis == s.endedAtMillis,
+        orElse: () => s,
+      );
+      final viewDetail = res?['viewDetail'] == true;
+      if (updated.points > 0 && mounted) {
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => SessionRewardSheet(
+            gained: updated.points,
+            total: play.points,
+            courtName: s.courtName,
+            action: viewDetail ? 'Ver resultado' : 'Listo',
+          ),
         );
+      }
+      if (viewDetail && mounted) {
         if (mounted) {
           Navigator.push(
             context,
@@ -808,13 +926,17 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
     // view) y solo se oculta con Offstage cuando no estás en Home o hay overlay,
     // para no renderizarlo de gusto. Lo demás se anima con slide por encima.
     final homeLayer = Offstage(
-      offstage: _tab != AppTab.home || hideTabs,
+      // Con la foto volando, el mapa se queda hasta que el detalle lo tapa: si no,
+      // se apagaba de golpe y la foto salía de la nada.
+      offstage: _tab != AppTab.home || (hideTabs && _flight == null),
       child: HomeScreen(
         courts: courts,
         focusCourtId: _focusCourtId,
         onFocusConsumed: () => _focusCourtId = null,
         onSelectCourt: _openDetail,
         onOpenFilters: _openFilters,
+        filters: _filters,
+        onFiltersChanged: (f) => setState(() => _filters = f),
       ),
     );
 
@@ -850,7 +972,16 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
     // Overlay (detalle / filtros) por encima de todo, con slide.
     Widget overlay = const SizedBox.shrink(key: ValueKey('none'));
     if (_filtersOpen) {
-      overlay = FiltersScreen(key: const ValueKey('filters'), onBack: _closeFilters);
+      overlay = FiltersScreen(
+        key: const ValueKey('filters'),
+        courts: courts,
+        filters: _filters,
+        onApply: (f) {
+          _filters = f;
+          _closeFilters();
+        },
+        onBack: _closeFilters,
+      );
     } else if (_detailCourtId != null) {
       overlay = DetailScreen(
         key: ValueKey('detail:$_detailCourtId'),
@@ -894,43 +1025,80 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
           // el árbol, así que sus gestos quedan intactos.
           if (_tab != AppTab.home && !hideTabs)
             Positioned.fill(
+              key: const ValueKey('layer:swipe'),
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onHorizontalDragEnd: _handleTabSwipe,
               ),
             ),
+          // Foto en viaje: debajo del detalle, para que el título entre por
+          // encima. Las keys de estas capas son necesarias: al aparecer o irse
+          // una, Flutter emparejaba mal las demás y el detalle perdía su
+          // animación.
+          if (_flight != null)
+            Positioned.fill(
+              key: const ValueKey('layer:flight'),
+              child: CourtPhotoFlightLayer(
+                flight: _flight!,
+                onDone: () {
+                  if (mounted) setState(() => _setFlight(null));
+                },
+              ),
+            ),
           // Overlay detalle/filtros.
           Positioned.fill(
+            key: const ValueKey('layer:overlay'),
             child: IgnorePointer(
               ignoring: !hideTabs,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 380),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, anim) => _slideTransition(child, anim, overlayKey),
+                transitionBuilder: (child, anim) => _slideTransition(
+                    child, anim, overlayKey,
+                    still: _detailFades && !_filtersOpen),
                 child: KeyedSubtree(key: overlayKey, child: overlay),
               ),
             ),
           ),
-          if (!hideTabs)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).viewPadding.bottom,
-                ),
-                child: AppTabBar(
-                  active: _tab,
-                  previous: _previousTab,
-                  onChange: _selectTab,
-                  crewHasActivity: crewActivityNotifier.value,
-                  homeGlow: matchGlow,
-                  disabled: offline ? _offlineBlocked : const {},
+          // La barra queda siempre montada y se esconde hacia abajo. Si se
+          // desmontaba, al volver de una cancha repetía su última animación
+          // (parecía que se pasaba por otra pestaña).
+          Positioned(
+            key: const ValueKey('layer:tabbar'),
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: hideTabs,
+              child: ExcludeSemantics(
+                excluding: hideTabs,
+                child: AnimatedSlide(
+                  duration: MediaQuery.of(context).disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  offset: Offset(0, hideTabs ? 1 : 0),
+                  child: TickerMode(
+                    enabled: !hideTabs,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.of(context).viewPadding.bottom,
+                      ),
+                      child: AppTabBar(
+                        active: _tab,
+                        previous: _previousTab,
+                        onChange: _selectTab,
+                        crewHasActivity: crewActivityNotifier.value,
+                        homeGlow: matchGlow,
+                        disabled: offline ? _offlineBlocked : const {},
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
+          ),
           // Píldora de estado del partido: sigue al usuario fuera del mapa
           // (en Home ya está el banner completo). Se auto-oculta sin actividad.
           if (_tab != AppTab.home && !hideTabs)
@@ -960,7 +1128,11 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
             left: 0,
             right: 0,
             child: RewardOverlay(
-              rewards: context.watch<PlaySessionService>().rewards,
+              // Los logros esperan a que termine el cierre de la sesión: si no,
+              // salían tapados por el panel de la EXP.
+              rewards: _resultPromptOpen
+                  ? const []
+                  : context.watch<PlaySessionService>().rewards,
               onConsume: () =>
                   context.read<PlaySessionService>().acknowledgeReward(),
             ),

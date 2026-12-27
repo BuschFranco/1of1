@@ -21,50 +21,43 @@ class SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Etiqueta de sección: sin sombra ni glow. Son 13px, y cualquier
-              // blur a ese tamaño se lee como texto sucio en vez de aura.
-              Text(
-                title.toUpperCase(),
-                style: AppText.archivo(
-                  size: 13,
-                  weight: FontWeight.w700,
-                  color: AppColors.ink,
-                  letterSpacing: 0.1,
-                ),
+          Expanded(
+            child: Text(
+              title,
+              style: AppText.archivo(
+                size: 18,
+                weight: FontWeight.w800,
+                height: 1.2,
               ),
-            ],
+            ),
           ),
-          // Acción principal de la sección (Escribir / Publicar): botón relleno
-          // con el acento. Como link subrayado de 11px el usuario ni lo veía.
+          // Acción de la sección (Escribir / Publicar). Con fondo, porque como
+          // link chico no se veía; tenue, para no competir con el botón
+          // principal de la pantalla.
           if (right != null)
             PressableWidget(
               onTap: onRight,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                constraints: const BoxConstraints(minHeight: 40),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.accent,
+                  color: AppColors.accent.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(AppShape.rChip),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (rightIcon != null) ...[
-                      Icon(rightIcon, size: 15, color: AppColors.bg),
+                      Icon(rightIcon, size: 16, color: AppColors.accent),
                       const SizedBox(width: 6),
                     ],
                     Text(
                       right!,
                       style: AppText.grotesk(
-                        size: 13,
+                        size: 14,
                         weight: FontWeight.w700,
-                        color: AppColors.bg,
+                        color: AppColors.accent,
                         height: 1,
                       ),
                     ),

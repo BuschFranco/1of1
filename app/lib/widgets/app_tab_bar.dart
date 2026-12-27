@@ -85,16 +85,8 @@ class _AppTabBarState extends State<AppTabBar>
     _from = widget.previous;
     _to = widget.active;
     _syncGlow();
-    if (_from != _to) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _ctrl
-            ..stop()
-            ..reset()
-            ..forward();
-        }
-      });
-    }
+    // Al montarse NO anima: el indicador ya está en su lugar. Solo se mueve
+    // cuando de verdad cambia la pestaña (didUpdateWidget).
   }
 
   @override
@@ -173,13 +165,16 @@ class _AppTabBarState extends State<AppTabBar>
             end: Alignment.bottomCenter,
             colors: [
               Colors.transparent,
-              Color(0xE60A0A0A),
-              Color(0xF20A0A0A),
+              // El fondo más oscuro de la app, no negro neutro.
+              Color(0xE6080E18),
+              Color(0xFA080E18),
             ],
             stops: [0.0, 0.4, 1.0],
           ),
         ),
-        padding: const EdgeInsets.only(bottom: 12, top: 24),
+        // Margen a los lados: el primer y el último ícono quedaban contra el
+        // borde de la pantalla.
+        padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
         child: LayoutBuilder(
           builder: (context, cons) {
             final innerW = cons.maxWidth;
@@ -223,13 +218,6 @@ class _AppTabBarState extends State<AppTabBar>
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(baseSize / 2),
                               color: _indicatorColor,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _indicatorColor.withValues(alpha: 0.4),
-                                  blurRadius: 12,
-                                  spreadRadius: 0,
-                                ),
-                              ],
                             ),
                           ),
                         ),
@@ -283,7 +271,7 @@ class _AppTabBarState extends State<AppTabBar>
                                       ),
                                     Center(
                                       // El botón principal usa la pelota de
-                                      // básquet de Material (blanca, tamaño 24)
+                                      // básquet de Material (oscura, tamaño 27)
                                       // sobre el disco ámbar.
                                       child: Icon(
                                         _iconFor(
@@ -292,15 +280,15 @@ class _AppTabBarState extends State<AppTabBar>
                                                 (indX - _slotCenter(innerW, i))
                                                         .abs() <
                                                     _item / 2),
-                                        size: _slots[i] == AppTab.plus ? 24 : 21,
+                                        size: _slots[i] == AppTab.plus ? 27 : 24,
                                         color: widget.disabled.contains(_slots[i])
                                             ? AppColors.white(0.25)
                                             : _slots[i] == AppTab.plus ||
                                                     (indX - _slotCenter(innerW, i))
                                                             .abs() <
                                                         _item / 2
-                                                ? Colors.white
-                                                : AppColors.white(0.6),
+                                                ? AppColors.onAccent
+                                                : AppColors.white(0.75),
                                       ),
                                     ),
                                     if (widget.disabled.contains(_slots[i]))
@@ -424,13 +412,6 @@ class _PlusButtonState extends State<_PlusButton>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: widget.color,
-              boxShadow: [
-                BoxShadow(
-                  color: widget.color.withValues(alpha: 0.4),
-                  blurRadius: 12,
-                  spreadRadius: 0,
-                ),
-              ],
             ),
           ),
         ),

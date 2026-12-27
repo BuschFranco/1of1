@@ -20,10 +20,12 @@ import '../services/play_session_service.dart';
 import '../services/profiles_provider.dart';
 import '../services/report_service.dart';
 import '../services/session.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_chip.dart';
-import '../widgets/court_image.dart';
+import '../widgets/court_credit.dart';
+import '../widgets/court_lines.dart';
+import '../widgets/court_photo_flight.dart';
+import '../widgets/form_style.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/pop_button.dart';
 import '../widgets/busy_overlay.dart';
@@ -38,6 +40,12 @@ import 'pickup_create_screen.dart';
 // Rojo destructivo (eliminar cancha/reseña). Local: AppColors no tiene token
 // de peligro y este es el único lugar que lo usa.
 const Color _danger = Color(0xFFEF4444);
+
+/// Foto del detalle. El `MainShell` las usa para saber a dónde tiene que llegar
+/// la foto que vuela desde la tarjeta (el detalle todavía no se armó).
+const double kDetailPhotoHeight = 330;
+/// Sin corte en diagonal: acá la foto se funde con el fondo.
+const SlantClipper kDetailPhotoSlant = SlantClipper();
 
 class DetailScreen extends StatelessWidget {
   final String courtId;
@@ -95,85 +103,72 @@ class DetailScreen extends StatelessWidget {
       onHorizontalDragEnd: (d) {
         if ((d.primaryVelocity ?? 0) > 0) onBack?.call();
       },
-      child: Container(
-      color: AppColors.bg,
-      child: Stack(
+      child: ValueListenableBuilder<Set<String>>(
+      valueListenable: CourtPhoto.flying,
+      // Mientras la foto vuela por debajo, el fondo lo pinta ella (ver
+      // CourtPhotoFlightLayer).
+      builder: (_, flying, child) => ColoredBox(
+        color: flying.contains('detail:${court.id}')
+            ? AppColors.bg.withValues(alpha: 0)
+            : AppColors.bg,
+        child: child,
+      ),
+      child: ScrollNotificationObserver(child: Stack(
         children: [
           ListView(
-            padding: const EdgeInsets.only(bottom: 180),
+            padding: const EdgeInsets.only(bottom: 56),
             children: [
-              _hero(court),
+              _hero(context, court),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Builder(builder: (context) {
-                      final ratingService = context.read<CourtRatingService>();
-                      return FutureBuilder<CourtRating>(
-                        future: ratingService.ratingFor(court.id),
-                        builder: (context, snap) {
-                          final cr = snap.data;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _ratingStrip(court, courtRating: cr),
-                              if (cr == null || !cr.hasRating)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    'Necesita más reseñas para estimar el rating',
-                                    style: AppText.grotesk(
-                                      size: 12,
-                                      color: AppColors.ink.withAlpha(140),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      );
-                    }),
-                    if (!offline) ...[
-                      _CourtOwnerCard(courtId: court.id),
-                      _CourtKingCard(courtId: court.id),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: _MyCourtStats(courtId: court.id),
+                    FutureBuilder<CourtRating>(
+                      future:
+                          context.read<CourtRatingService>().ratingFor(court.id),
+                      builder: (context, snap) =>
+                          _facts(court, courtRating: snap.data),
                     ),
+                    if (!offline) _CourtStandings(courtId: court.id),
+                    _MyCourtStats(courtId: court.id),
                     if (!offline) _playingNow(court),
                     _MyCourtHistory(courtId: court.id),
                     if (offline)
                       _offlineNotice()
                     else
                       _publicPickupsSection(court),
-                    const SizedBox(height: 22),
-                    const SectionTitle(title: 'Amenities'),
+                    const SizedBox(height: _gap),
+                    const SectionTitle(title: 'La cancha'),
+                    if (court.desc.trim().isNotEmpty) ...[
+                      Text(
+                        court.desc,
+                        style: AppText.grotesk(
+                          size: 16,
+                          color: AppColors.white(0.85),
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final b in court.badges)
+                        for (final b in {
+                          court.type,
+                          court.surface,
+                          ...court.badges,
+                        })
                           AppChip(label: b),
-                        AppChip(label: court.surface),
-                        AppChip(label: court.type),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                    const SectionTitle(title: 'Sobre la cancha'),
-                    Text(
-                      court.desc,
-                      style: AppText.grotesk(
-                        size: 14,
-                        color: AppColors.white(0.75),
-                        height: 1.6,
-                      ),
-                    ),
+                    const SizedBox(height: 14),
+                    CourtCredit(court: court, size: 14),
                     if (!offline) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: _gap),
                       _ReviewsSection(courtId: court.id),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: _gap),
                       _PostsSection(courtId: court.id),
                     ],
                     if (!offline && context.read<Session>().isAdmin) ...[
@@ -185,19 +180,15 @@ class DetailScreen extends StatelessWidget {
               ),
             ],
           ),
+          // Arriba y no flotando abajo, donde tapaban los datos al bajar.
           Positioned(
-            top: 56,
-            left: 16,
-            child: _iconBtn(Icons.chevron_left, onTap: onBack),
-          ),
-          Positioned(
-            bottom: 110,
-            left: 16,
-            right: 16,
-            child: _bottomCta(court),
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _DetailTopBar(court: court, onBack: onBack),
           ),
         ],
-      ),
+      )),
       ),
     );
   }
@@ -229,133 +220,108 @@ class DetailScreen extends StatelessWidget {
     return out;
   }
 
-  Widget _hero(Court court) {
-    return SizedBox(
-      height: 360,
-      child: Stack(
-        children: [
-          Positioned.fill(child: CourtImage(url: court.img)),
-          // Scrim plano de 2 stops (lenguaje editorial, como la lista): funde
-          // la foto con el fondo sin el degradado triple viejo.
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, AppColors.bg],
-                  stops: const [0.35, 1],
-                ),
+  Widget _hero(BuildContext context, Court court) {
+    final m = metersTo(
+        context.watch<LocationService>().last, court.lat, court.lng);
+    // Conteo REAL de presencia (incluyéndome): oculto si nadie está jugando.
+    final playing = _livePlayers(context, court).length;
+    return Stack(
+      children: [
+        // La foto se funde con el fondo y el nombre se apoya en el degradé.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: kDetailPhotoHeight,
+          child: CourtPhoto(
+            tag: 'detail:${court.id}',
+            url: court.img,
+            slant: kDetailPhotoSlant,
+            fade: true,
+          ),
+        ),
+        Padding(
+          padding:
+              const EdgeInsets.fromLTRB(20, kDetailPhotoHeight - 44, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                court.name,
+                style: AppText.display(size: 42, height: 1.1),
               ),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 20,
-            right: 20,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    StatusDot(status: court.status),
-                    // Conteo REAL de presencia (incluyéndome): oculto si nadie
-                    // está jugando. `court.players` (campo estático de Notion)
-                    // ya no se usa como "jugando ahora".
-                    Builder(builder: (context) {
-                      final n = _livePlayers(context, court).length;
-                      if (n == 0) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(
-                          '· $n JUGANDO AHORA',
-                          style: AppText.grotesk(
-                            size: 10.5,
-                            color: AppColors.white(0.6),
-                            letterSpacing: 0.1,
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // No se parte en acento: el nombre es dinámico y cortar por la
-                // última palabra da resultados arbitrarios (o falla con nombres
-                // de una sola palabra).
-                Text(
-                  court.name,
-                  style: AppText.display(
-                    size: 38,
-                    weight: FontWeight.w900,
-                    letterSpacing: -0.01,
-                    height: 1.0,
-                    shadows: AppFx.inkGlow(),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                // Distancia REAL al usuario (fallback: texto de Notion).
-                Builder(builder: (context) {
-                  final m = metersTo(
-                    context.watch<LocationService>().last,
-                    court.lat,
-                    court.lng,
-                  );
-                  final dist = m != null ? formatDist(m) : court.dist;
-                  return Text(
-                    dotJoin([court.area, dist, court.hoursLabel]),
-                    style: AppText.grotesk(
-                      size: 13,
-                      color: AppColors.white(0.6),
+              const SizedBox(height: 8),
+              // Distancia REAL al usuario (fallback: el texto cargado).
+              Text(
+                dotJoin([m != null ? formatDist(m) : court.dist, court.area]),
+                style: AppText.grotesk(size: 17, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  StatusDot(status: court.status, size: 15),
+                  if (court.hoursLabel.isNotEmpty)
+                    Text(
+                      '  ·  ${court.is24h ? 'las 24 horas' : court.hoursLabel}',
+                      style: AppText.grotesk(
+                          size: 15, color: AppColors.white(0.7)),
                     ),
-                  );
-                }),
-                const SizedBox(height: 12),
-                // Crear un pickup con esta cancha ya seleccionada.
-                Builder(
-                  builder: (context) => PressableWidget(
-                    onTap: () {
-                      if (!requireOnline(context)) return;
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              PickupCreateScreen(initialCourt: court),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
+                  if (playing > 0)
+                    Text(
+                      '  ·  $playing jugando ahora',
+                      style: AppText.grotesk(
+                        size: 15,
+                        weight: FontWeight.w700,
                         color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(AppShape.rBtn),
-                        border: Border.all(color: AppColors.ink, width: 2),
-                        boxShadow: AppFx.hardShadow(offset: const Offset(2, 2)),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.add, size: 16, color: AppColors.ink),
-                          const SizedBox(width: 6),
-                          Text(
-                            'CREAR PICKUP',
-                            style: AppText.archivo(
-                              size: 12,
-                              weight: FontWeight.w900,
-                              letterSpacing: 0.04,
-                              color: AppColors.ink,
-                            ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  // Crear un pickup con esta cancha ya seleccionada.
+                  Expanded(
+                    child: PressableWidget(
+                      onTap: () {
+                        if (!requireOnline(context)) return;
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PickupCreateScreen(initialCourt: court),
                           ),
-                        ],
+                        );
+                      },
+                      child: primaryButton('Crear pickup'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PressableWidget(
+                      onTap: () => onShowOnMap?.call(court.id),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(AppShape.rBtn),
+                        ),
+                        child: Text(
+                          'Ver en el mapa',
+                          maxLines: 1,
+                          style: AppText.archivo(
+                              size: 15, weight: FontWeight.w800),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -373,12 +339,11 @@ class DetailScreen extends StatelessWidget {
       final extra = players.length - shown.length;
       final bubbles = shown.length + (extra > 0 ? 1 : 0);
       return Padding(
-        padding: const EdgeInsets.only(top: 24),
+        padding: const EdgeInsets.only(top: _gap),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SectionTitle(title: 'Jugando ahora'),
-            const SizedBox(height: 10),
             Row(
               children: [
                 SizedBox(
@@ -426,15 +391,15 @@ class DetailScreen extends StatelessWidget {
                     children: [
                       Text(
                         players.length == 1
-                            ? '1 jugando ahora'
-                            : '${players.length} jugando ahora',
+                            ? '1 persona'
+                            : '${players.length} personas',
                         style:
-                            AppText.archivo(size: 14, weight: FontWeight.w700),
+                            AppText.grotesk(size: 16, weight: FontWeight.w700),
                       ),
                       Text(
-                        'Actividad de usuarios registrados en 1of1',
+                        'Contando solo a quienes usan 1of1',
                         style: AppText.grotesk(
-                            size: 11, color: AppColors.white(0.5)),
+                            size: 14, color: AppColors.white(0.65)),
                       ),
                     ],
                   ),
@@ -453,91 +418,22 @@ class DetailScreen extends StatelessWidget {
     return _PublicPickupsSection(courtId: court.id);
   }
 
-  Widget _ratingStrip(Court court, {CourtRating? courtRating}) {
-    final displayRating = courtRating?.hasRating == true
-        ? courtRating!.average!.toStringAsFixed(1)
-        : '—';
-    final reviewCount = courtRating?.count ?? court.reviews;
-    // Panel plano: fill sin borde (antes PopPanel con borde 1px).
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
+  /// Lo que define la cancha de un vistazo. Sin caja: los números mandan.
+  Widget _facts(Court court, {CourtRating? courtRating}) {
+    final hasRating = courtRating?.hasRating == true;
+    final count = courtRating?.count ?? court.reviews;
+    return _FactRow([
+      (
+        hasRating ? courtRating!.average!.toStringAsFixed(1) : '—',
+        !hasRating
+            ? 'Sin reseñas'
+            : count == 1
+                ? '1 reseña'
+                : '$count reseñas',
       ),
-      child: Row(
-        children: [
-          _statCell(
-            icon: Icons.star_rounded,
-            value: displayRating,
-            label: '$reviewCount reseñas',
-          ),
-          _strokeDivider(),
-          _statCell(value: court.hoops.toString(), label: 'Aros disp.'),
-          _strokeDivider(),
-          _statCell(value: court.vibe, label: 'Vibe'),
-        ],
-      ),
-    );
-  }
-
-  Widget _statCell({IconData? icon, required String value, required String label}) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18, color: AppColors.accent),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  value,
-                  style: AppText.archivo(size: 22, weight: FontWeight.w800),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label.toUpperCase(),
-            style: AppText.grotesk(
-              size: 10,
-              color: AppColors.white(0.5),
-              letterSpacing: 0.08,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _strokeDivider() => Container(
-        width: 1,
-        height: 40,
-        color: AppColors.white(0.08),
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-      );
-
-  Widget _iconBtn(IconData icon,
-      {VoidCallback? onTap, Color color = AppColors.ink}) {
-    return PressableWidget(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.glass,
-          borderRadius: BorderRadius.circular(AppShape.rBtn),
-          border: Border.all(color: AppColors.line, width: 1),
-          boxShadow: AppFx.hardShadow(offset: const Offset(2, 2)),
-        ),
-        child: Icon(icon, color: color, size: 18),
-      ),
-    );
+      ('${court.hoops}', court.hoops == 1 ? 'Aro' : 'Aros'),
+      (court.vibe, 'Ambiente'),
+    ]);
   }
 
   Widget _adminDeleteCourt(BuildContext context, Court court) {
@@ -651,48 +547,159 @@ class DetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _bottomCta(Court court) {
-    return Row(
-      // Anclados a la esquina inferior derecha: favoritos a la izquierda del
-      // botón de localización.
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        Builder(builder: (context) {
-          final isFav = context.watch<FavoritesProvider>().isFavorite(court.id);
-          return _squareBtn(
-            isFav ? Icons.favorite : Icons.favorite_border,
-            color: isFav ? AppColors.accent : AppColors.ink,
-            onTap: () => context.read<FavoritesProvider>().toggle(court.id),
-          );
-        }),
-        const SizedBox(width: 10),
-        _squareBtn(
-          Icons.location_on_outlined,
-          onTap: () => onShowOnMap?.call(court.id),
-        ),
-      ],
-    );
+}
+
+/// Volver y favorito. Sobre la foto son dos botones sueltos; al bajar, la barra
+/// se vuelve sólida con el nombre de la cancha, para que el contenido no se pise
+/// con la hora del celu ni con los botones.
+class _DetailTopBar extends StatefulWidget {
+  final Court court;
+  final VoidCallback? onBack;
+  const _DetailTopBar({required this.court, this.onBack});
+
+  @override
+  State<_DetailTopBar> createState() => _DetailTopBarState();
+}
+
+class _DetailTopBarState extends State<_DetailTopBar> {
+  ScrollNotificationObserverState? _observer;
+  bool _solid = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _observer?.removeListener(_onScroll);
+    _observer = ScrollNotificationObserver.maybeOf(context);
+    _observer?.addListener(_onScroll);
   }
 
-  /// Botón cuadrado de acción (favoritos / ubicar en el mapa) al pie del detalle.
-  Widget _squareBtn(IconData icon,
-      {VoidCallback? onTap, Color color = AppColors.ink}) {
-    return PressableWidget(
-      onTap: onTap,
-      child: Container(
-        width: 54,
-        height: 54,
-        decoration: BoxDecoration(
-          color: AppColors.glass,
-          border: Border.all(color: AppColors.line, width: 1),
-          borderRadius: BorderRadius.circular(AppShape.rBtn),
-          boxShadow: AppFx.hardShadow(offset: const Offset(3, 3)),
-        ),
-        child: Icon(icon, color: color, size: 20),
+  void _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return;
+    // Cuando la foto ya casi pasó por debajo de la barra.
+    final solid = n.metrics.pixels > 200;
+    if (solid != _solid) setState(() => _solid = solid);
+  }
+
+  @override
+  void dispose() {
+    _observer?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isFav =
+        context.watch<FavoritesProvider>().isFavorite(widget.court.id);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      color: _solid ? AppColors.bg : AppColors.bg.withAlpha(0),
+      padding: EdgeInsets.fromLTRB(
+          16, MediaQuery.of(context).viewPadding.top + 8, 16, 8),
+      child: Row(
+        children: [
+          _iconBtn(Icons.arrow_back, 'Volver', onTap: widget.onBack),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 160),
+              opacity: _solid ? 1 : 0,
+              child: Text(
+                widget.court.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.archivo(size: 16, weight: FontWeight.w800),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _iconBtn(
+            isFav ? Icons.favorite : Icons.favorite_border,
+            isFav ? 'Quitar de favoritos' : 'Guardar en favoritos',
+            color: isFav ? AppColors.accent : AppColors.ink,
+            onTap: () =>
+                context.read<FavoritesProvider>().toggle(widget.court.id),
+          ),
+        ],
       ),
     );
   }
 }
+
+Widget _iconBtn(IconData icon, String label,
+    {VoidCallback? onTap, Color color = AppColors.ink}) {
+  return Semantics(
+    button: true,
+    label: label,
+    child: PressableWidget(
+      onTap: onTap,
+      child: Container(
+        width: 46,
+        height: 46,
+        decoration: const BoxDecoration(
+          color: AppColors.bg,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: color, size: 22),
+      ),
+    ),
+  );
+}
+
+/// Separación entre secciones del detalle: bastante más que la que hay entre un
+/// título y lo suyo, para que se lea dónde empieza cada parte.
+const double _gap = 36;
+
+/// Dos o tres datos en columnas, con el valor grande y su nombre abajo. Lo usan
+/// los datos de la cancha y los míos, así se leen igual.
+class _FactRow extends StatelessWidget {
+  final List<(String, String)> items;
+  const _FactRow(this.items);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Achica antes que cortar: "Competitivo" tiene que entrar.
+                SizedBox(
+                  height: 30,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      items[i].$1,
+                      style:
+                          AppText.archivo(size: 23, weight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  items[i].$2,
+                  style: AppText.grotesk(
+                      size: 14, color: AppColors.white(0.65), height: 1.25),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Texto de una sección que todavía no tiene nada.
+Widget _emptyText(String text) => Text(
+      text,
+      style: AppText.grotesk(
+          size: 15, color: AppColors.white(0.65), height: 1.4),
+    );
 
 /// Decoración compartida de los inputs de texto de los diálogos (reseña,
 /// publicación, comentario). Rectángulo redondeado (no píldora), fondo hundido
@@ -785,31 +792,28 @@ class _PublicPickupsSectionState extends State<_PublicPickupsSection> {
     final pickups = _list();
     final hasData = _loaded || pickups.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.only(top: _gap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                Text(
-                  'PARTIDAS PÚBLICAS',
-                  style: AppText.archivo(
-                    size: 13,
-                    weight: FontWeight.w700,
-                    color: AppColors.ink,
-                    letterSpacing: 0.1,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(child: SectionTitle(title: 'Pickups abiertos')),
+              Semantics(
+                button: true,
+                label: 'Actualizar pickups',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _load(force: true),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 1, 0, 16),
+                    child: Icon(Icons.refresh,
+                        size: 22, color: AppColors.white(0.7)),
                   ),
                 ),
-                const Spacer(),
-                PressableWidget(
-                  onTap: () => _load(force: true),
-                  child:
-                      Icon(Icons.refresh, size: 16, color: AppColors.white(0.5)),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           if (!hasData)
             Padding(
@@ -822,18 +826,7 @@ class _PublicPickupsSectionState extends State<_PublicPickupsSection> {
               ),
             )
           else if (pickups.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(AppShape.rCard),
-              ),
-              child: Text(
-                'Todavía no hay partidas públicas en esta cancha.',
-                style: AppText.grotesk(size: 13, color: AppColors.white(0.5)),
-              ),
-            )
+            _emptyText('Todavía no hay ninguno en esta cancha. Podés armar el primero.')
           else
             ...pickups.map((p) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -873,75 +866,45 @@ class _PublicPickupRow extends StatelessWidget {
     final inIt = isCreator || isMember;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(AppShape.rCard),
       ),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.accent.withAlpha(30),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(Icons.groups, size: 20, color: AppColors.accent),
-          ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                     pickup.title.isEmpty ? 'Pickup en la cancha' : pickup.title,
-                    style: AppText.grotesk(
-                        size: 13,
-                        weight: FontWeight.w700,
-                        color: Colors.white)),
-                const SizedBox(height: 2),
+                    style:
+                        AppText.archivo(size: 16, weight: FontWeight.w800)),
+                const SizedBox(height: 4),
                 Text(
-                  '$count/$capacity jugadores · ${_pickupWhen(pickup)}',
+                  '${_pickupWhen(pickup)} · $count de $capacity jugadores',
                   style:
-                      AppText.grotesk(size: 11, color: AppColors.white(0.5)),
+                      AppText.grotesk(size: 14, color: AppColors.white(0.75)),
                 ),
                 // Resumen compacto de recompensas ("$5000 · remera").
                 if (pickup.rewards.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    pickup.rewards.map((r) => r.label).join(' · '),
+                    'Premio: ${pickup.rewards.map((r) => r.label).join(' · ')}',
                     style: AppText.grotesk(
-                        size: 11,
-                        weight: FontWeight.w700,
+                        size: 14,
+                        weight: FontWeight.w600,
                         color: AppColors.accent),
                   ),
                 ],
                 // Pickup con configuraciones personalizadas (recompensa o
                 // requisitos): badge para diferenciarlo de uno común.
                 if (pickup.hasCustomConfig) ...[
-                  const SizedBox(height: 3),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withAlpha(25),
-                      borderRadius: BorderRadius.circular(AppShape.rChip),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.tune,
-                            size: 11, color: AppColors.accent),
-                        const SizedBox(width: 4),
-                        Text('Partido personalizado',
-                            style: AppText.grotesk(
-                                size: 9,
-                                color: AppColors.accent,
-                                weight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
+                  const SizedBox(height: 2),
+                  Text('Con reglas propias',
+                      style: AppText.grotesk(
+                          size: 14, color: AppColors.white(0.65))),
                 ],
               ],
             ),
@@ -949,7 +912,7 @@ class _PublicPickupRow extends StatelessWidget {
           const SizedBox(width: 10),
           if (inIt)
             _actionButton(
-              label: 'ABRIR',
+              label: 'Abrir',
               onTap: () {
                 if (!requireOnline(context)) return;
                 Navigator.of(context).push(MaterialPageRoute(
@@ -958,10 +921,10 @@ class _PublicPickupRow extends StatelessWidget {
               },
             )
           else if (full)
-            _actionButton(label: 'LLENO', onTap: null)
+            _actionButton(label: 'Completo', onTap: null)
           else
             _actionButton(
-              label: 'UNIRME',
+              label: 'Unirme',
               loading: joining,
               onTap: joining ? null : onJoin,
             ),
@@ -975,10 +938,12 @@ class _PublicPickupRow extends StatelessWidget {
     required VoidCallback? onTap,
     bool loading = false,
   }) {
-    return GestureDetector(
+    return PressableWidget(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 84),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: onTap == null ? AppColors.white(0.12) : AppColors.accent,
           borderRadius: BorderRadius.circular(AppShape.rBtn),
@@ -992,11 +957,11 @@ class _PublicPickupRow extends StatelessWidget {
               )
             : Text(label,
                 style: AppText.archivo(
-                    size: 11,
+                    size: 14,
                     weight: FontWeight.w800,
-                    letterSpacing: 0.04,
-                    color:
-                        onTap == null ? AppColors.white(0.5) : Colors.white)),
+                    color: onTap == null
+                        ? AppColors.white(0.65)
+                        : AppColors.onAccent)),
       ),
     );
   }
@@ -1090,19 +1055,7 @@ class _ReviewsSectionState extends State<_ReviewsSection> {
                 .where((r) => !blocked.isBlocked(r.userEmail))
                 .toList();
             if (reviews.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                // Card plana: fill sin borde (lenguaje editorial).
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(AppShape.rCard),
-                ),
-                child: Text(
-                  'Todavía no hay reseñas. ¡Sé el primero!',
-                  style: AppText.grotesk(size: 13, color: AppColors.white(0.5)),
-                ),
-              );
+              return _emptyText('Todavía nadie la reseñó.');
             }
             return Column(
               children: [for (final r in reviews) _reviewCard(r)],
@@ -1183,13 +1136,13 @@ class _ReviewsSectionState extends State<_ReviewsSection> {
               if (isAdmin) const SizedBox(width: 8),
               Text(
                 r.userHandle.isNotEmpty ? r.userHandle : r.userEmail.split('@').first,
-                style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
+                style: AppText.grotesk(size: 14, color: AppColors.white(0.65)),
               ),
             ],
           ),
           if (r.comment.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(r.comment, style: AppText.grotesk(size: 13, color: AppColors.white(0.8), height: 1.4)),
+            Text(r.comment, style: AppText.grotesk(size: 15, color: AppColors.white(0.9), height: 1.45)),
           ],
         ],
       ),
@@ -1369,181 +1322,156 @@ class _ReviewsSectionState extends State<_ReviewsSection> {
   }
 }
 
-// ── Clan que conquistó la cancha ────────────────────────────────────────────
+// ── Quién manda en la cancha esta temporada ─────────────────────────────────
 
-/// Card con el clan "dueño" de la cancha: el de más puntos históricos
-/// acumulados acá (agregado server-side desde la DB Partidos, agrupando por la
-/// insignia de clan de cada jugador). Sin dueño no se muestra nada; si el
-/// dueño es MI clan, la card se tinta con el acento.
-class _CourtOwnerCard extends StatefulWidget {
+/// Rey de la cancha (el jugador con más EXP) y clan que la tiene conquistada,
+/// ambos de la TEMPORADA actual y agregados en el servidor. Van juntos porque
+/// son la misma pregunta; el que no exista no se muestra.
+class _CourtStandings extends StatefulWidget {
   final String courtId;
-  const _CourtOwnerCard({required this.courtId});
+  const _CourtStandings({required this.courtId});
 
   @override
-  State<_CourtOwnerCard> createState() => _CourtOwnerCardState();
+  State<_CourtStandings> createState() => _CourtStandingsState();
 }
 
-class _CourtOwnerCardState extends State<_CourtOwnerCard> {
-  String? _clan;
-  int _points = 0;
+class _CourtStandingsState extends State<_CourtStandings> {
+  Map<String, dynamic>? _king;
+  Map<String, dynamic>? _clan;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  void _apply(Map<String, dynamic>? owner) {
-    _clan = (owner?['clan'] ?? '').toString();
-    _points = (owner?['points'] as num?)?.round() ?? 0;
   }
 
   Future<void> _load() async {
     if (!ApiConfig.isConfigured || !context.read<Session>().isLoggedIn) return;
     // Pintar al instante lo cacheado (aunque esté viejo), sin spinner.
-    final cached = CourtOwnerCache.peekOwner(widget.courtId);
-    if (cached != null) _apply(cached);
+    _king = CourtOwnerCache.peekKing(widget.courtId);
+    _clan = CourtOwnerCache.peekOwner(widget.courtId);
     // Fresco → no toca la red; viejo/ausente → refresca en segundo plano.
-    final data = await CourtOwnerCache.ownerDataFor(widget.courtId);
+    final king = await CourtOwnerCache.kingDataFor(widget.courtId);
+    final clan = await CourtOwnerCache.ownerDataFor(widget.courtId);
     if (!mounted) return;
-    setState(() => _apply(data));
+    setState(() {
+      _king = king;
+      _clan = clan;
+    });
   }
+
+  static String _str(Map<String, dynamic>? m, String k) =>
+      (m?[k] ?? '').toString().trim();
+
+  static int _points(Map<String, dynamic>? m) =>
+      (m?['points'] as num?)?.round() ?? 0;
 
   @override
   Widget build(BuildContext context) {
-    final clan = _clan;
-    if (clan == null || clan.isEmpty) return const SizedBox.shrink();
+    final handle = _str(_king, 'handle');
+    final name = _str(_king, 'name');
+    final king = name.isNotEmpty ? name : handle;
+    final clan = _str(_clan, 'clan');
+    if (king.isEmpty && clan.isEmpty) return const SizedBox.shrink();
     final myClan =
         (context.watch<Session>().profile?.clan ?? '').trim().toUpperCase();
-    final isMine = myClan.isNotEmpty && clan == myClan;
+    final mine = clan.isNotEmpty && clan == myClan;
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: isMine ? AppColors.accent.withAlpha(18) : AppColors.card,
-          borderRadius: BorderRadius.circular(AppShape.rCard),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.emoji_events, size: 18, color: AppColors.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text('Conquistada esta temporada por',
-                  style:
-                      AppText.grotesk(size: 13, color: AppColors.white(0.7))),
+      padding: const EdgeInsets.only(top: _gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle(title: 'Quién manda esta temporada'),
+          if (king.isNotEmpty)
+            _row(
+              name: king,
+              detail: handle.isNotEmpty && handle != king
+                  ? 'Rey de la cancha · $handle'
+                  : 'Rey de la cancha',
+              points: _points(_king),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(clan,
+          if (king.isNotEmpty && clan.isNotEmpty) hairline(),
+          if (clan.isNotEmpty)
+            _row(
+              name: '[$clan]',
+              detail: mine ? 'La conquistó tu clan' : 'Clan que la conquistó',
+              points: _points(_clan),
+              highlight: mine,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row({
+    required String name,
+    required String detail,
+    required int points,
+    bool highlight = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.archivo(
-                      size: 15,
-                      weight: FontWeight.w900,
-                      color: AppColors.accent)),
+                  style: AppText.display(
+                    size: 26,
+                    height: 1.15,
+                    color: highlight ? AppColors.accent : AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.grotesk(
+                      size: 14, color: AppColors.white(0.65)),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text('$_points EXP',
-                style:
-                    AppText.grotesk(size: 10, color: AppColors.white(0.35))),
-          ],
-        ),
+          ),
+          const SizedBox(width: 16),
+          _Exp(points),
+        ],
       ),
     );
   }
 }
 
-// ── Rey de la cancha (jugador con más puntos esta temporada) ─────────────────
+/// EXP con separador de miles: "1.240 EXP".
+String _thousands(int n) => n.toString().replaceAllMapped(
+    RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
 
-/// Card con el jugador que más puntos hizo en esta cancha EN LA TEMPORADA
-/// actual. Se reinicia cada temporada, igual que la conquista de clan. Sin
-/// nadie con puntos, no se muestra.
-class _CourtKingCard extends StatefulWidget {
-  final String courtId;
-  const _CourtKingCard({required this.courtId});
-
-  @override
-  State<_CourtKingCard> createState() => _CourtKingCardState();
-}
-
-class _CourtKingCardState extends State<_CourtKingCard> {
-  String? _name;
-  String _handle = '';
-  int _points = 0;
+class _Exp extends StatelessWidget {
+  final int points;
+  final bool plus;
+  const _Exp(this.points, {this.plus = false});
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  void _apply(Map<String, dynamic>? king) {
-    _name = (king?['name'] ?? '').toString();
-    _handle = (king?['handle'] ?? '').toString();
-    _points = (king?['points'] as num?)?.round() ?? 0;
-  }
-
-  Future<void> _load() async {
-    if (!ApiConfig.isConfigured || !context.read<Session>().isLoggedIn) return;
-    final cached = CourtOwnerCache.peekKing(widget.courtId);
-    if (cached != null) _apply(cached);
-    final data = await CourtOwnerCache.kingDataFor(widget.courtId);
-    if (!mounted) return;
-    setState(() => _apply(data));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final name = _name;
-    if (name == null || name.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppShape.rCard),
-        ),
-        child: Row(
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(
+          text: '${plus ? '+' : ''}${_thousands(points)}',
           children: [
-            Icon(Icons.workspace_premium, size: 18, color: AppColors.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Rey de la cancha esta temporada',
-                      style: AppText.grotesk(
-                          size: 13, color: AppColors.white(0.7))),
-                  if (_handle.isNotEmpty)
-                    Text(_handle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.grotesk(
-                            size: 10, color: AppColors.white(0.4))),
-                ],
+            TextSpan(
+              text: ' EXP',
+              style: AppText.grotesk(
+                size: 13,
+                weight: FontWeight.w700,
+                color: AppColors.white(0.65),
               ),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.archivo(
-                      size: 15,
-                      weight: FontWeight.w900,
-                      color: AppColors.accent)),
-            ),
-            const SizedBox(width: 8),
-            Text('$_points EXP',
-                style:
-                    AppText.grotesk(size: 10, color: AppColors.white(0.35))),
           ],
         ),
-      ),
-    );
-  }
+        style: AppText.archivo(size: 18, weight: FontWeight.w800),
+      );
 }
 
 // ── Mis stats en esta cancha ────────────────────────────────────────────────
@@ -1618,45 +1546,34 @@ class _MyCourtStatsState extends State<_MyCourtStats> {
         ? localSeasonPts
         : _dbSeasonPoints!;
 
-    Widget row(IconData icon, String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: AppColors.accent),
-              const SizedBox(width: 10),
-              Text(label,
-                  style:
-                      AppText.grotesk(size: 13, color: AppColors.white(0.7))),
-              const Spacer(),
-              Text(value,
-                  style: AppText.archivo(
-                      size: 15,
-                      weight: FontWeight.w800,
-                      color: AppColors.accent)),
-            ],
-          ),
-        );
-
-    Widget divider() => Container(height: 1, color: AppColors.white(0.06));
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      // Card plana: fill sin borde (lenguaje editorial).
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: _gap),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          row(Icons.timer_outlined, 'Jugaste acá',
-              PlaySessionService.fmt(secs)),
-          divider(),
-          row(Icons.military_tech, 'EXP esta temporada', '$seasonPts EXP'),
-          divider(),
-          row(Icons.star_rounded, 'EXP histórica', '$pts EXP'),
+          const SectionTitle(title: 'Vos en esta cancha'),
+          // Tres ceros no dicen nada: se dice qué falta para empezar a sumar.
+          if (secs == 0 && pts == 0 && seasonPts == 0)
+            _emptyText('Todavía no jugaste acá. Cuando vengas, la app registra '
+                'tu sesión de juego sola.')
+          else
+            _FactRow([
+              (_playedLabel(secs), 'Tiempo jugado'),
+              (_thousands(seasonPts), 'EXP esta temporada'),
+              (_thousands(pts), 'EXP en total'),
+            ]),
         ],
       ),
     );
+  }
+
+  /// Tiempo total redondeado: "45 min", "3 h 20". Con segundos parecía un
+  /// cronómetro corriendo.
+  static String _playedLabel(int secs) {
+    final h = secs ~/ 3600;
+    final m = (secs % 3600) ~/ 60;
+    if (h == 0) return '$m min';
+    return m == 0 ? '$h h' : '$h h ${m.toString().padLeft(2, '0')}';
   }
 }
 
@@ -1674,16 +1591,16 @@ class _MyCourtHistory extends StatelessWidget {
   (Color, String) _resultStyle(PlayResult? r) {
     switch (r) {
       case PlayResult.win:
-        return (AppColors.resultWin, 'VICTORIA');
+        return (AppColors.resultWin, 'Victoria');
       case PlayResult.loss:
-        return (AppColors.resultLoss, 'DERROTA');
+        return (AppColors.resultLoss, 'Derrota');
       case PlayResult.tie:
-        return (AppColors.white(0.7), 'EMPATE');
+        return (AppColors.white(0.7), 'Empate');
       case PlayResult.training:
-        return (AppColors.resultTraining, 'ENTREN.');
+        return (AppColors.resultTraining, 'Entrenamiento');
       case PlayResult.notCounted:
       case null:
-        return (AppColors.white(0.45), 'S/INFO');
+        return (AppColors.white(0.65), 'Sin resultado');
     }
   }
 
@@ -1710,60 +1627,40 @@ class _MyCourtHistory extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 22),
+        const SizedBox(height: _gap),
         const SectionTitle(title: 'Tus sesiones acá'),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(AppShape.rCard),
-          ),
-          child: Column(children: rows),
-        ),
+        ...rows,
       ],
     );
   }
 
   Widget _row(PlaySession s) {
     final (color, label) = _resultStyle(s.displayResult);
-    // Fila plana: dot+etiqueta de color, duración · fecha y puntos a la
-    // derecha (sin nombre de cancha: ya estamos en su detalle).
+    // Resultado, fecha y duración, y la EXP a la derecha (sin nombre de cancha:
+    // ya estamos en su detalle).
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(label,
-              style: AppText.grotesk(
-                  size: 10,
-                  weight: FontWeight.w800,
-                  color: color,
-                  letterSpacing: 0.06)),
           Expanded(
-            child: Text(
-              '  ·  ${PlaySessionService.fmt(s.seconds)}  ·  ${_fmtDate(s.endedAtMillis)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppText.grotesk(
+                      size: 16, weight: FontWeight.w700, color: color),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_fmtDate(s.endedAtMillis)} · ${PlaySessionService.fmt(s.seconds)}',
+                  style: AppText.grotesk(
+                      size: 14, color: AppColors.white(0.65)),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          if (s.points > 0) ...[
-            Text('+${s.points}',
-                style: AppText.archivo(
-                    size: 14,
-                    weight: FontWeight.w900,
-                    color: AppColors.accent)),
-            const SizedBox(width: 1),
-            Text('EXP',
-                style:
-                    AppText.grotesk(size: 10, color: AppColors.white(0.45))),
-          ],
+          if (s.points > 0) _Exp(s.points, plus: true),
         ],
       ),
     );
@@ -1901,20 +1798,7 @@ class _PostsSectionState extends State<_PostsSection> {
                 .where((p) => !blocked.isBlocked(p.userEmail))
                 .toList();
             if (posts.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(AppShape.rCard),
-                ),
-                child: Text(
-                  'Todavía no hay publicaciones. ¡Sé el primero!',
-                  style:
-                      AppText.grotesk(size: 13, color: AppColors.white(0.5)),
-                ),
-              );
+              return _emptyText('Todavía nadie publicó nada acá.');
             }
             return Column(
               children: [for (final p in posts) _postCard(p)],

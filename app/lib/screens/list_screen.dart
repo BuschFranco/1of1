@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/courts.dart';
 import '../services/location_service.dart';
-import '../services/profiles_provider.dart';
-import '../services/session.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_chip.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/court_image.dart';
+import '../widgets/court_credit.dart';
+import '../widgets/court_lines.dart';
+import '../widgets/court_photo_flight.dart';
+import '../widgets/form_style.dart';
 import '../widgets/pressable_widget.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/reveal_on_scroll.dart';
@@ -49,8 +48,7 @@ class _ListScreenState extends State<ListScreen> {
   double _distMeters(Court c) {
     final m = metersTo(context.read<LocationService>().last, c.lat, c.lng);
     if (m != null) return m;
-    final parsed =
-        double.tryParse(c.dist.replaceAll(RegExp(r'[^0-9.]'), ''));
+    final parsed = double.tryParse(c.dist.replaceAll(RegExp(r'[^0-9.]'), ''));
     return parsed != null ? parsed * 1000 : 1e12;
   }
 
@@ -69,68 +67,101 @@ class _ListScreenState extends State<ListScreen> {
     return list;
   }
 
+  /// Cuántas filas entran animadas: las que se ven al abrir. Las de más abajo
+  /// aparecen directo, sin perseguir al scroll.
+  static const int _introRows = 6;
+
+  String _summary(int n) {
+    final canchas = n == 1 ? '1 cancha' : '$n canchas';
+    return switch (_sort) {
+      'rate' => '$canchas, las mejor puntuadas primero',
+      'busy' => '$canchas, donde más se juega primero',
+      'new' => '$canchas, las últimas que se sumaron primero',
+      _ => '$canchas, de la más cercana a la más lejana',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     // Reconstruye (y re-ordena "cerca") cuando cambia la posición del usuario.
     context.watch<LocationService>();
+    final courts = _sortedCourts;
     return Container(
       color: AppColors.lilac,
-      child: ListView(
-        padding: const EdgeInsets.only(top: 56, bottom: 160),
+      child: Stack(
         children: [
-          RevealOnScroll(
-            begin: _revealBegin,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+          ListView.builder(
+            padding: const EdgeInsets.only(bottom: 160),
+            itemCount: courts.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) return _header(courts.length);
+              final i = index - 1;
+              final court = courts[i];
+              void open() => widget.onSelectCourt?.call(court.id);
+              // La primera es la respuesta a "¿dónde juego?": va grande. El resto,
+              // en filas, para poder compararlas de un vistazo.
+              final item = i == 0
+                  ? _FeaturedCourt(court: court, onTap: open)
+                  : _CourtRow(court: court, onTap: open);
+              if (_introPlayed || i >= _introRows) {
+                return KeyedSubtree(key: ValueKey(court.id), child: item);
+              }
+              return RevealOnScroll(
+                key: ValueKey(court.id),
+                begin: _revealBegin,
+                child: item,
+              );
+            },
+          ),
+          // Franja de la hora: al bajar, las canchas no se pisan con ella.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.of(context).viewPadding.top,
+            child: const ColoredBox(color: AppColors.lilac),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(int count) {
+    return Stack(
+      children: [
+        // Media cancha saliendo por la esquina, como en la web.
+        Positioned(
+          right: -210,
+          top: -34,
+          width: 460,
+          height: 246,
+          child: CustomPaint(
+            painter: CourtLinesPainter(color: AppColors.white(0.07)),
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 60, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  displayTitle('Canchas', size: 52),
+                  const SizedBox(height: 4),
                   Text(
-                    '340 CANCHAS · BUENOS AIRES',
+                    _summary(count),
                     style: AppText.grotesk(
-                      size: 11,
-                      weight: FontWeight.w800,
-                      color: AppColors.ink,
-                      letterSpacing: 0.16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  // Titular partido como el hero del sitio: la primera mitad en
-                  // tinta y la segunda en acento, cada una con su propio halo.
-                  Text.rich(
-                    TextSpan(
-                      text: 'Canchas\n',
-                      style: AppText.display(
-                        size: 38,
-                        weight: FontWeight.w900,
-                        letterSpacing: -0.01,
-                        height: 1.05,
-                        shadows: AppFx.inkGlow(),
-                      ),
-                      children: [
-                        TextSpan(
-                          text: 'cerca tuyo.',
-                          style: AppText.display(
-                            size: 38,
-                            weight: FontWeight.w900,
-                            color: AppColors.accent,
-                            letterSpacing: -0.01,
-                            height: 1.05,
-                            shadows: AppFx.accentGlow(),
-                          ),
-                        ),
-                      ],
+                      size: 15,
+                      color: AppColors.white(0.7),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          RevealOnScroll(
-            begin: _revealBegin,
-            child: SizedBox(
-              height: 34,
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -155,252 +186,104 @@ class _ListScreenState extends State<ListScreen> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          for (var i = 0; i < _sortedCourts.length; i++)
-            if (_introPlayed)
-              Padding(
-                key: ValueKey(_sortedCourts[i].id),
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: _CourtListItem(
-                  court: _sortedCourts[i],
-                  rank: i + 1,
-                  onTap: () => widget.onSelectCourt?.call(_sortedCourts[i].id),
-                ),
-              )
-            else
-              RevealOnScroll(
-                key: ValueKey(_sortedCourts[i].id),
-                begin: _revealBegin,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                  child: _CourtListItem(
-                    court: _sortedCourts[i],
-                    rank: i + 1,
-                    onTap: () =>
-                        widget.onSelectCourt?.call(_sortedCourts[i].id),
-                  ),
-                ),
-              ),
-        ],
-      ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _CourtListItem extends StatelessWidget {
+/// Distancia REAL al usuario (fallback: el texto cargado) y barrio.
+String _where(BuildContext context, Court court) {
+  final m = metersTo(
+    context.watch<LocationService>().last,
+    court.lat,
+    court.lng,
+  );
+  return dotJoin([m != null ? formatDist(m) : court.dist, court.area]);
+}
+
+/// La primera de la lista: foto a todo el ancho con el corte en diagonal.
+class _FeaturedCourt extends StatelessWidget {
   final Court court;
-  final int rank;
   final VoidCallback onTap;
 
-  const _CourtListItem({
-    required this.court,
-    required this.rank,
-    required this.onTap,
-  });
+  const _FeaturedCourt({required this.court, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    // Handle + clan vigentes del proponente (en vivo desde Perfiles).
-    final session = context.watch<Session>();
-    final proposer = context.watch<ProfilesProvider>().resolveProposer(
-          court,
-          sessionProfile: session.profile,
-          sessionEmail: session.email,
-        );
     return PressableWidget(
       onTap: onTap,
-      child: Container(
-        // Card plana: fill sutil sin borde ni sombra (lenguaje editorial del
-        // perfil); la foto y la tipografía llevan el protagonismo.
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppShape.rCard),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 26),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(
               children: [
-                CourtImage(
-                  url: court.img,
-                  height: 140,
+                SizedBox(
+                  height: 230,
                   width: double.infinity,
-                  // El contenedor (clipBehavior) ya recorta las esquinas.
-                  borderRadius: BorderRadius.zero,
-                ),
-                // Scrim de LEGIBILIDAD sobre la foto: se conserva (no es
-                // decoración, da contraste a los badges y al ranking).
-                Container(
-                  height: 140,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, AppColors.black(0.85)],
-                      stops: const [0.4, 1],
-                    ),
+                  child: CourtPhoto(
+                    tag: 'list:${court.id}',
+                    url: court.img,
+                    slant: const SlantClipper(bottom: 30),
                   ),
                 ),
                 Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Text(
-                    rank.toString().padLeft(2, '0'),
-                    style: AppText.archivo(
-                      size: 24,
-                      weight: FontWeight.w900,
-                      letterSpacing: -0.05,
-                      color: AppColors.accent,
-                    ).copyWith(
-                      // Solo la sombra negra de legibilidad sobre la foto
-                      // (el glow de acento se quitó con el neobrutalismo).
-                      shadows: [
-                        const Shadow(color: Colors.black54, blurRadius: 6),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: StatusDot(status: court.status),
-                ),
-                Positioned(
-                  bottom: 12,
-                  left: 14,
-                  right: 14,
-                  child: Row(
-                    children: [
-                      for (final b in court.badges.take(3)) ...[
-                        _miniBadge(b),
-                        const SizedBox(width: 5),
-                      ],
-                      const Spacer(),
-                      // Crédito de autoría: "Compartida por: [usuario]" o el
-                      // logo de 1of1 si la cancha es del sistema o de un admin.
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        // Autor sobre la foto: fondo oscuro plano, el acento
-                        // vive en el texto (sin borde).
-                        decoration: BoxDecoration(
-                          color: AppColors.black(0.55),
-                          borderRadius: BorderRadius.circular(AppShape.rChip),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add_location_alt_outlined,
-                                size: 10, color: AppColors.accent),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Compartida por: ',
-                              style: AppText.grotesk(
-                                size: 10,
-                                color: AppColors.white(0.7),
-                              ),
-                            ),
-                            if (court.isOfficial)
-                              const AppLogo(height: 11)
-                            else ...[
-                              if (proposer.clan.isNotEmpty) ...[
-                                Text(
-                                  '[${proposer.clan}]',
-                                  style: AppText.grotesk(
-                                    size: 10,
-                                    weight: FontWeight.w800,
-                                    color: AppColors.accent,
-                                  ),
-                                ),
-                                const SizedBox(width: 3),
-                              ],
-                              Text(
-                                proposer.handle.isNotEmpty
-                                    ? proposer.handle
-                                    : 'Alguien',
-                                style: AppText.grotesk(
-                                  size: 10,
-                                  weight: FontWeight.w700,
-                                  color: AppColors.accent,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  top: 14,
+                  left: 20,
+                  child: StatusDot(status: court.status, onPhoto: true),
                 ),
               ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              court.name,
-                              style: AppText.archivo(
-                                size: 19,
-                                weight: FontWeight.w800,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 3),
-                            // Distancia REAL al usuario (fallback: Notion).
-                            Builder(builder: (context) {
-                              final m = metersTo(
-                                context.watch<LocationService>().last,
-                                court.lat,
-                                court.lng,
-                              );
-                              final dist =
-                                  m != null ? formatDist(m) : court.dist;
-                              return Text(
-                                dist.isEmpty
-                                    ? court.area
-                                    : dotJoin([court.area, dist]),
-                                style: AppText.grotesk(
-                                  size: 12,
-                                  color: AppColors.white(0.6),
-                                ),
-                              );
-                            }),
-                          ],
+                        child: Text(
+                          court.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.display(size: 30, height: 1.15),
                         ),
                       ),
-                      // El rating viene con el catálogo (GET /courts): sin
-                      // una llamada por tarjeta.
-                      RatingBadge(
-                        value: court.reviews > 0 ? court.rating : null,
-                        size: 13,
-                      ),
+                      if (court.reviews > 0) ...[
+                        const SizedBox(width: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 9),
+                          child: RatingBadge(value: court.rating, size: 15),
+                        ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.only(top: 12),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: AppColors.white(0.06)),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        _stat('Tipo', court.type),
-                        _divider(),
-                        _stat('Superficie', court.surface),
-                        _divider(),
-                        _stat('Jugando', '${court.players}', highlight: true),
-                      ],
+                  const SizedBox(height: 2),
+                  Text(
+                    _where(context, court),
+                    style: AppText.grotesk(size: 15, weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    dotJoin([court.type, court.surface, ...court.badges]),
+                    maxLines: 2,
+                    style: AppText.grotesk(
+                      size: 14,
+                      color: AppColors.white(0.65),
+                      height: 1.35,
                     ),
                   ),
+                  if (court.players > 0) ...[
+                    const SizedBox(height: 4),
+                    _PlayingNow(court.players),
+                  ],
+                  const SizedBox(height: 6),
+                  CourtCredit(court: court),
                 ],
               ),
             ),
@@ -409,60 +292,123 @@ class _CourtListItem extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _miniBadge(String label) {
-    // Chip de legibilidad sobre la foto: fondo oscuro plano, sin borde.
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.black(0.55),
-        borderRadius: BorderRadius.circular(AppShape.rChip),
-      ),
-      // Chip oscuro sobre la foto: texto blanco.
-      child: Text(
-        label.toUpperCase(),
-        style: AppText.grotesk(
-          size: 9.5,
-          weight: FontWeight.w600,
-          letterSpacing: 0.04,
-          color: Colors.white,
+/// Fila de la lista: foto pegada al borde, cortada en diagonal, y los datos que
+/// deciden (cuán lejos, si está abierta, cómo es el piso) al lado.
+class _CourtRow extends StatelessWidget {
+  final Court court;
+  final VoidCallback onTap;
+
+  const _CourtRow({required this.court, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableWidget(
+      onTap: onTap,
+      child: Container(
+        color: AppColors.lilac,
+        padding: const EdgeInsets.only(bottom: 4),
+        // El alto lo marca el texto (crece con la letra grande del sistema) y la
+        // foto lo acompaña. Con un Stack y no con IntrinsicHeight: CourtImage
+        // usa LayoutBuilder, que no sabe calcular su alto de antemano.
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 132,
+              child: CourtPhoto(
+                tag: 'list:${court.id}',
+                url: court.img,
+                slant: const SlantClipper(right: 22),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 138),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: 124,
+                  minWidth: double.infinity,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 10, 20, 10),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        court.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.archivo(
+                          size: 16,
+                          weight: FontWeight.w800,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _where(context, court),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.grotesk(
+                          size: 14,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          StatusDot(status: court.status),
+                          Flexible(
+                            child: Text(
+                              '  ·  ${dotJoin([court.type, court.surface])}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.grotesk(
+                                size: 13,
+                                color: AppColors.white(0.65),
+                              ),
+                            ),
+                          ),
+                          if (court.reviews > 0) ...[
+                            const SizedBox(width: 10),
+                            RatingBadge(value: court.rating, size: 12),
+                          ],
+                        ],
+                      ),
+                      if (court.players > 0) ...[
+                        const SizedBox(height: 4),
+                        _PlayingNow(court.players),
+                      ],
+                      const SizedBox(height: 4),
+                      CourtCredit(court: court),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _stat(String label, String value, {bool highlight = false}) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: AppText.grotesk(
-              size: 9.5,
-              weight: FontWeight.w600,
-              color: AppColors.white(0.4),
-              letterSpacing: 0.1,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: AppText.archivo(
-              size: 14,
-              weight: FontWeight.w700,
-              color: highlight ? AppColors.accent : AppColors.ink,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+/// Gente jugando ahora. Solo aparece si hay alguien: un "0" no ayuda a elegir.
+class _PlayingNow extends StatelessWidget {
+  final int count;
+  const _PlayingNow(this.count);
 
-  Widget _divider() => Container(
-        width: 1,
-        height: 28,
-        color: AppColors.white(0.06),
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-      );
+  @override
+  Widget build(BuildContext context) => Text(
+    count == 1 ? '1 persona jugando ahora' : '$count personas jugando ahora',
+    style: AppText.grotesk(
+      size: 13,
+      weight: FontWeight.w700,
+      color: AppColors.accent,
+    ),
+  );
 }

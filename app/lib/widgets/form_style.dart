@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 
 /// Primitivas visuales compartidas por los formularios y sheets de la app.
@@ -25,7 +24,7 @@ Widget microLabel(String text, {Color? color}) => Text(
       ),
     );
 
-/// Titular en Anton con halo. Centraliza el trío tamaño/tracking/halo para que
+/// Titular en Anton, limpio (sin halo). Centraliza tamaño y tracking para que
 /// todos los titulares queden iguales sin repetirlo en cada pantalla.
 Widget displayTitle(
   String text, {
@@ -41,9 +40,7 @@ Widget displayTitle(
       size: size,
       color: c,
       letterSpacing: -0.01,
-      height: 1.0,
-      // Halo naranja si el titular ya es de acento, blanco tenue si es tinta.
-      shadows: c == AppColors.accent ? AppFx.accentGlow() : AppFx.inkGlow(),
+      height: 1.1,
     ),
   );
 }
@@ -83,26 +80,27 @@ InputDecoration hairlineField({
 Widget hairline({double opacity = 0.08}) =>
     Container(height: 1, color: AppColors.white(opacity));
 
-/// Botón principal: píldora de acento a ancho completo con la sombra dura que el
-/// perfil ya usa como firma de la app.
+/// Botón principal: píldora de acento a ancho completo.
 Widget primaryButton(String label, {bool enabled = true, Widget? child}) =>
     Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 16),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: enabled ? AppColors.accent : AppColors.white(0.10),
         borderRadius: BorderRadius.circular(AppShape.rBtn),
-        boxShadow: enabled ? AppFx.hardShadow(offset: const Offset(0, 3)) : null,
       ),
-      child: child ??
+      // heightFactor y no `alignment`: con alignment el botón se estira a todo el
+      // alto disponible (en una barra fija de abajo tapaba la pantalla entera).
+      child: Center(
+        heightFactor: 1,
+        child: child ??
           Text(
-            label.toUpperCase(),
+            label,
             style: AppText.archivo(
-              size: 14,
+              size: 15,
               weight: FontWeight.w800,
-              letterSpacing: 0.06,
-              color: enabled ? Colors.white : AppColors.white(0.4),
+              color: enabled ? AppColors.onAccent : AppColors.white(0.4),
             ),
           ),
+      ),
     );

@@ -18,6 +18,10 @@ class AppColors {
   // Acento interactivo: naranja balón (idéntico al --accent del sitio).
   static const Color accent = Color(0xFFFF6B1A);
   static const Color accentDark = Color(0xFFCC5515);
+
+  /// Texto e íconos SOBRE el naranja. El blanco ahí da 2,9:1 (no se lee al
+  /// sol); este azul casi negro da más de 6:1. Es el mismo criterio de la web.
+  static const Color onAccent = bg;
   static const Color accentAmber = Color(0xFFFF6B1A);
 
   // Estados (brillantes sobre dark).
@@ -132,8 +136,9 @@ class AppText {
       [FontVariation('wght', w.value.toDouble())];
 
   /// Titulares de la marca: Anton, condensada y pesada. Viene en un solo peso
-  /// (400), así que acá `weight` no cambia el trazo — no le pases pesos
-  /// esperando variación.
+  /// (400) y se pinta SIEMPRE en 400: con un peso mayor Flutter le inventa una
+  /// negrita engordando el trazo. `weight` se conserva para no tocar los
+  /// call-sites, pero no tiene efecto.
   static TextStyle display({
     double size = 14,
     FontWeight weight = FontWeight.w400,
@@ -145,7 +150,7 @@ class AppText {
     return TextStyle(
       fontFamily: 'Anton',
       fontSize: size,
-      fontWeight: weight,
+      fontWeight: FontWeight.w400,
       color: color,
       letterSpacing: letterSpacing * size,
       height: height,

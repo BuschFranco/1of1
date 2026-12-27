@@ -137,7 +137,12 @@ Postgres (Supabase) ◀─Prisma─▶ backend/ (NestJS, JWT) ◀─HTTP─▶ A
 | `busy_overlay.dart` | `runBusy()` + `BusySpinner`: feedback de escrituras sin botón propio (ver §3). |
 | `pickup_schedule_picker.dart` | `pickPickupDateTime()`: fecha + horarios válidos de la cancha. Lo comparten crear pickup y reprogramarlo desde el chat. |
 | `pressable_widget.dart` | Scale-down al presionar. Envolvé con esto, no con `GestureDetector` pelado. |
-| `section_title.dart` | Etiqueta de sección (13px, sin halo). |
+| `section_title.dart` | Título de sección, con acción opcional a la derecha. |
+| `court_lines.dart` | Líneas de cancha a escala y corte en diagonal (ver §5.1). |
+| `court_credit.dart` | "Compartida por…": quién sumó la cancha. |
+| `pickup_court_board.dart` | Pizarra con el formato del pickup sobre la cancha. |
+| `court_photo_flight.dart` | `CourtPhoto`: foto que vuela de la tarjeta al detalle (ver §5.1). |
+| `session_reward_sheet.dart` | Premio al cerrar una sesión: la EXP cuenta y llena la barra de nivel. |
 | `under_construction.dart` | `showUnderConstruction()` + badge, para features todavía no operativas. |
 
 - **`SyncCoordinator`** se crea con `lazy: false` en `main.dart`: es donde se
@@ -237,6 +242,9 @@ Supabase ya no se usa (queda hasta apagarlo).
 - El **swipe horizontal** entre pestañas (todas menos el mapa) está en `main_shell`
   (`_handleTabSwipe` + `_swipeTabs`). Si sumás una pestaña, decidí si entra en
   `_swipeTabs`.
+- **Filtros del mapa:** `CourtFilters` (`lib/data/court_filters.dart`), guardado
+  en `MainShell` y compartido por los chips del mapa y `FiltersScreen`. Las
+  opciones salen del catálogo: no se ofrece una que no tenga ninguna cancha.
 - **Subpestañas (segmentos):** Social = **Partidos | Noticias**
   (`games_screen.dart`, `news_screen.dart`; los datos vienen de `ScoresModule`
   y `NewsModule` del backend, que le pegan a ESPN/NewsData.io). Perfil =
@@ -509,16 +517,31 @@ El branding está centralizado. Seguí este checklist en orden.
     - `lineWarm`, `inkVariant`, `inkMuted` existen pero **todavía no se usan**:
       son los tokens cálidos del sitio, para una pasada futura. La jerarquía
       secundaria de la app se sigue expresando con `AppColors.white(op)`.
-  - **Efectos: [`lib/theme/app_fx.dart`](lib/theme/app_fx.dart)**. Para texto,
-    `AppFx.accentGlow()` (halo naranja sobre texto de acento, como el titular del
-    sitio), `AppFx.inkGlow()` (halo blanco muy tenue para titulares en tinta) y
-    `AppFx.readableGlow()` (halo negro de legibilidad sobre foto). Para cajas,
-    `AppFx.ambientShadow()` (sombra difusa de lo que flota sobre el mapa) además
-    de las sombras duras históricas. Los tres helpers de `AppText` aceptan
-    `shadows:`, así que el patrón es
-    `AppText.display(..., shadows: AppFx.inkGlow())` — **no** uses `.copyWith`.
-    Los titulares grandes van con halo; los `SectionTitle` (13px) no, porque a
-    ese tamaño cualquier blur se lee como texto sucio.
+  - **Lenguaje visual** (dic 2026, el mismo que la web). Aplicado en mapa,
+    filtros, lista y detalle de canchas, Crear y crear pickup; las pantallas que
+    faltan todavía tienen restos del anterior.
+    - Titulares en Anton (`displayTitle`), grandes y **sin halo ni sombra**. Sin
+      etiqueta chica arriba del título.
+    - Texto normal en minúscula: nada de MAYÚSCULAS espaciadas en rótulos. Mínimo
+      13 px, y el texto secundario no baja de `AppColors.white(0.65)`.
+    - Sobre naranja va `AppColors.onAccent` (oscuro), nunca blanco: no contrasta.
+    - El naranja es para la acción principal, lo elegido y lo destacado; un ícono
+      cualquiera va en blanco.
+    - Marcas de identidad: las líneas de cancha (`CourtLinesPainter`) y el corte en
+      diagonal (`SlantClipper`), SOLO en fotos y bloques de color. Los controles
+      son píldoras de 44 px o más. La foto grande del detalle no se corta: se
+      funde con el fondo en degradé (decisión de producto).
+    - Secciones separadas por aire y `SectionTitle`, no por cajas apiladas. Los
+      formularios usan `hairlineField`.
+    - **Animaciones**: solo si explican algo (de dónde viene, qué cambió) o
+      premian. Transiciones por debajo de 450 ms, sin rebotes; la única larga es
+      `SessionRewardSheet`, y se saltea tocando. Todas respetan
+      `MediaQuery.disableAnimations`. La foto que vuela al detalle no es un
+      `Hero` (el detalle es una capa de `MainShell`, no una ruta): si sumás otra
+      lista de canchas, usá `CourtPhoto` con tag `<pestaña>:<id>`.
+    - `AppFx.ambientShadow()` es para lo que flota sobre el mapa. Los halos
+      (`accentGlow`, `inkGlow`) y `hardShadow` quedan solo por las pantallas
+      viejas: no los uses en algo nuevo.
   - `AppText`, con un helper por rol tipográfico. Las tres familias son **las
     mismas que la web** (`web/src/styles/tokens.css`) y están **bundleadas** en
     `assets/fonts/` (no se bajan en runtime):

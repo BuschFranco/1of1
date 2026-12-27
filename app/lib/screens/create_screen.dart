@@ -5,10 +5,11 @@ import '../data/models.dart';
 import '../services/notifications_service.dart';
 import '../services/pickups_provider.dart';
 import '../services/session.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import '../widgets/offline_pill.dart';
 import '../widgets/app_tour.dart';
+import '../widgets/court_lines.dart';
+import '../widgets/form_style.dart';
 import '../widgets/pressable_widget.dart';
 import '../widgets/under_construction.dart';
 import 'add_court_screen.dart';
@@ -19,27 +20,31 @@ import 'pickup_create_screen.dart';
 class CreateScreen extends StatelessWidget {
   const CreateScreen({super.key});
 
-  static const _options = [
+  /// Lo que va debajo del bloque de crear: (índice de [_onTap], título, texto,
+  /// ícono, key del tour). Reservar todavía no tiene backend.
+  static final _others = [
     (
-      'Crear pickup game',
-      'Organizá un partido en cualquier cancha',
-      Icons.sports_basketball,
-    ),
-    (
-      'Unirse a pickup game',
-      'Entrá con el código que te pasaron',
+      1,
+      'Unirme con un código',
+      'Entrá al pickup con el código que te pasaron',
       Icons.key_outlined,
+      TourKeys.joinPickup,
     ),
     (
-      'Agregar cancha',
-      '¿Conocés una cancha que no está?',
+      2,
+      'Agregar una cancha',
+      '¿Conocés una que no está en el mapa?',
       Icons.add_location_alt_outlined,
+      TourKeys.addCourt,
     ),
-    ('Reservar cancha', 'Reservá un horario', Icons.event_available_outlined),
+    (
+      3,
+      'Reservar una cancha',
+      'Todavía no está lista',
+      Icons.event_available_outlined,
+      null,
+    ),
   ];
-
-  // La opción 3 (Reservar) todavía no tiene backend.
-  static const _wip = {3};
 
   void _onTap(BuildContext context, int i) {
     if (i == 0) {
@@ -63,7 +68,7 @@ class CreateScreen extends StatelessWidget {
         context,
       ).push(MaterialPageRoute(builder: (_) => const AddCourtScreen()));
     } else {
-      showUnderConstruction(context, _options[i].$1);
+      showUnderConstruction(context, 'Reservar cancha');
     }
   }
 
@@ -148,7 +153,7 @@ class CreateScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppShape.rCard),
             ),
             title: Text(
-              'Unirse a pickup game',
+              'Unirme a un pickup',
               style: AppText.archivo(size: 18, weight: FontWeight.w900),
             ),
             content: Column(
@@ -227,12 +232,11 @@ class CreateScreen extends StatelessWidget {
                         ),
                       )
                     : Text(
-                        'UNIRME',
+                        'Unirme',
                         style: AppText.archivo(
                           size: 13,
                           weight: FontWeight.w900,
                           color: AppColors.accent,
-                          letterSpacing: 0.08,
                         ),
                       ),
               ),
@@ -248,115 +252,161 @@ class CreateScreen extends StatelessWidget {
     return Container(
       color: AppColors.bg,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 56, 20, 160),
+        padding: const EdgeInsets.only(bottom: 160),
         children: [
-          // Titular de dos líneas, como Canchas y Crew: el imperativo
-          // describe lo que se hace acá (armar un pickup, registrar).
-          Text.rich(
-            TextSpan(
-              text: 'Armá tu\n',
-              style: AppText.display(
-                size: 34,
-                weight: FontWeight.w900,
-                letterSpacing: -0.01,
-                height: 1.05,
-                shadows: AppFx.inkGlow(),
+          KeyedSubtree(
+            key: TourKeys.createPickup,
+            child: _createBlock(context),
+          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < _others.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 60),
+                child: hairline(),
               ),
+            _row(context, _others[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Lo principal de la pestaña: armar un pickup. Bloque naranja con la cancha
+  /// dibujada y el corte en diagonal, el mismo recurso que la web.
+  Widget _createBlock(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: PressableWidget(
+        onTap: () => _onTap(context, 0),
+        child: ClipPath(
+          clipper: const SlantClipper(bottom: 44),
+          child: Container(
+            color: AppColors.accent,
+            child: Stack(
               children: [
-                TextSpan(
-                  text: 'juego.',
-                  style: AppText.display(
-                    size: 34,
-                    weight: FontWeight.w900,
-                    color: AppColors.accent,
-                    letterSpacing: -0.01,
-                    height: 1.05,
-                    shadows: AppFx.accentGlow(),
+                // Apenas más oscura que el fondo: se ve sin ensuciar el texto.
+                const Positioned(
+                  // El aro del lado libre, no atrás del título.
+                  right: -16,
+                  top: -26,
+                  width: 830,
+                  height: 445,
+                  child: CustomPaint(
+                    painter: CourtLinesPainter(
+                      color: Color(0xFFDF570F),
+                      strokeWidth: 3,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      20, MediaQuery.of(context).viewPadding.top + 52, 20, 76),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Armá tu\npickup',
+                        style: AppText.display(
+                          size: 64,
+                          color: AppColors.onAccent,
+                          letterSpacing: -0.01,
+                          height: 1.05,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 270),
+                        child: Text(
+                          'Elegí cancha, horario y formato, y juntá a tu gente.',
+                          style: AppText.grotesk(
+                            size: 17,
+                            weight: FontWeight.w600,
+                            color: AppColors.onAccent,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        decoration: BoxDecoration(
+                          color: AppColors.onAccent,
+                          borderRadius: BorderRadius.circular(AppShape.rBtn),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Crear pickup',
+                              style: AppText.archivo(
+                                size: 16,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Icon(Icons.arrow_forward,
+                                size: 20, color: AppColors.ink),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          // Una sola card con las opciones como filas planas separadas por
-          // hairlines (mismo lenguaje editorial que el perfil).
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(AppShape.rCard),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < _options.length; i++) ...[
-                  if (i > 0) Container(height: 1, color: AppColors.white(0.06)),
-                  PressableWidget(
-                    key: switch (i) {
-                      0 => TourKeys.createPickup,
-                      1 => TourKeys.joinPickup,
-                      2 => TourKeys.addCourt,
-                      _ => null,
-                    },
-                    onTap: () => _onTap(context, i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 16,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _options[i].$3,
-                            size: 24,
-                            color: AppColors.accent,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        _options[i].$1,
-                                        style: AppText.archivo(
-                                          size: 16,
-                                          weight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                    if (_wip.contains(i)) ...[
-                                      const SizedBox(width: 8),
-                                      const UnderConstructionBadge(),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _options[i].$2,
-                                  style: AppText.grotesk(
-                                    size: 12,
-                                    color: AppColors.white(0.55),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            color: AppColors.white(0.35),
-                            size: 20,
-                          ),
-                        ],
-                      ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    (int, String, String, IconData, GlobalKey?) o,
+  ) {
+    final (index, title, text, icon, key) = o;
+    // Reservar no está: va atenuada y sin flecha, para que no prometa.
+    final ready = index != 3;
+    return PressableWidget(
+      key: key,
+      onTap: () => _onTap(context, index),
+      child: Container(
+        color: AppColors.bg,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          children: [
+            Icon(icon, size: 24, color: AppColors.white(ready ? 0.9 : 0.45)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppText.archivo(
+                      size: 16,
+                      weight: FontWeight.w800,
+                      color: AppColors.white(ready ? 1 : 0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    text,
+                    style: AppText.grotesk(
+                      size: 14,
+                      color: AppColors.white(0.65),
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+            if (ready)
+              Icon(Icons.chevron_right,
+                  color: AppColors.white(0.5), size: 22),
+          ],
+        ),
       ),
     );
   }

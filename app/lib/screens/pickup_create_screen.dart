@@ -12,9 +12,10 @@ import '../services/notifications_service.dart';
 import '../services/pickups_provider.dart';
 import '../services/play_session_service.dart';
 import '../services/session.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_chip.dart';
 import '../widgets/form_style.dart';
+import '../widgets/pickup_court_board.dart';
 import '../widgets/pickup_schedule_picker.dart';
 import '../widgets/pressable_widget.dart';
 import 'main_shell.dart';
@@ -50,6 +51,11 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
   bool _configOpen = false;
   final _notesCtrl = TextEditingController();
   final _titleCtrl = TextEditingController();
+  // Con controlador propio: uno nuevo por build devolvía el cursor al principio.
+  final _teamACtrl = TextEditingController(text: 'Equipo A');
+  final _teamBCtrl = TextEditingController(text: 'Equipo B');
+  // Puntaje distinto de los habituales: recién ahí aparece el [−] [+].
+  bool _customScore = false;
   bool _saving = false;
   bool _isPublic = false;
 
@@ -102,6 +108,8 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
   void dispose() {
     _notesCtrl.dispose();
     _titleCtrl.dispose();
+    _teamACtrl.dispose();
+    _teamBCtrl.dispose();
     for (final c in _rewardCtrls.values) {
       c.dispose();
     }
@@ -240,210 +248,145 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
         backgroundColor: _bgColor,
         appBar: AppBar(
           backgroundColor: _bgColor,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.white),
+            tooltip: 'Volver',
+            icon: const Icon(Icons.arrow_back, size: 24, color: Colors.white),
             onPressed: _saving ? null : () => Navigator.pop(context),
           ),
-          // El titular va grande DENTRO del scroll (como Perfil y Crear), no
-          // centrado y chico en el appbar: es lo que crea la jerarquia.
-          centerTitle: true,
         ),
+        // El resumen y el botón quedan siempre a mano: el formulario es largo y
+        // lo obligatorio está arriba de todo.
+        bottomNavigationBar: _submitBar(bottomPad),
         body: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: ListView(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 40 + bottomPad),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
             children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 18, top: 4),
-                child: displayTitle('NUEVO PICKUP', size: 32),
-              ),
-              // ── Cancha ──
-              _sectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _label('Cancha'),
-                    _courtDropdown(),
-                    const SizedBox(height: 16),
-                    _label('Cuándo'),
-                    _datePicker(),
-                    const SizedBox(height: 16),
-                    _label('Título (opcional)'),
-                    TextField(
-                      controller: _titleCtrl,
-                      maxLength: 40,
-                      style: AppText.grotesk(size: 14, color: Colors.white),
-                      cursorColor: AppColors.accent,
-                      decoration: InputDecoration(
-                        hintText: 'Pickup en ${_selected?.name ?? "cancha"}',
-                        hintStyle: AppText.grotesk(
-                            size: 14, color: AppColors.white(0.35)),
-                        counterStyle: AppText.grotesk(
-                            size: 10, color: AppColors.white(0.3)),
-                        filled: false,
-                        isDense: true,
-                        contentPadding:
-                            const EdgeInsets.only(bottom: 8, top: 4),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide:
-                              BorderSide(color: AppColors.white(0.12)),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.accent, width: 2),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
+              // El titular va grande DENTRO del scroll (como Canchas), no chico
+              // en el appbar: es lo que crea la jerarquía.
+              displayTitle('Nuevo pickup', size: 44),
+              const SizedBox(height: 24),
 
-              // ── Formato + Puntuación ──
-              _sectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _label('Formato'),
-                    const SizedBox(height: 4),
-                    _segmented([
-                      for (var n = 1; n <= 5; n++)
-                        (
-                          label: '${n}v$n',
-                          active: _teamSize == n,
-                          onTap: () => setState(() {
-                            // Cruzar hacia/desde 5v5 cambia cuánto ocupa el
-                            // pickup (cancha completa vs media), así que el
-                            // horario elegido puede haber dejado de tener lugar:
-                            // se limpia para forzar re-selección, igual que al
-                            // cambiar de cancha.
-                            final cambiaOcupacion = (_teamSize >= 5) != (n >= 5);
-                            _teamSize = n;
-                            if (cambiaOcupacion) _when = null;
-                          }),
-                        ),
-                    ]),
-                    const SizedBox(height: 18),
-                    _label('Puntuación objetivo'),
-                    const SizedBox(height: 4),
-                    _segmented([
-                      for (final s in [11, 15, 21, 31])
-                        (
-                          label: '$s',
-                          active: _targetScore == s,
-                          onTap: () => setState(() => _targetScore = s),
-                        ),
-                    ]),
-                    const SizedBox(height: 12),
-                    Center(child: _scoreStepper()),
-                  ],
-                ),
+              // ── Dónde y cuándo ──
+              _label('Cancha'),
+              _courtDropdown(),
+              const SizedBox(height: 20),
+              _label('Cuándo'),
+              _datePicker(),
+
+              // ── Formato ──
+              _section('Cómo se juega'),
+              _segmented([
+                for (var n = 1; n <= 5; n++)
+                  (
+                    label: '${n}v$n',
+                    active: _teamSize == n,
+                    onTap: () => setState(() {
+                      // Cruzar hacia/desde 5v5 cambia cuánto ocupa el
+                      // pickup (cancha completa vs media), así que el
+                      // horario elegido puede haber dejado de tener lugar:
+                      // se limpia para forzar re-selección, igual que al
+                      // cambiar de cancha.
+                      final cambiaOcupacion = (_teamSize >= 5) != (n >= 5);
+                      _teamSize = n;
+                      if (cambiaOcupacion) _when = null;
+                    }),
+                  ),
+              ]),
+              const SizedBox(height: 16),
+              PickupCourtBoard(
+                teamSize: _teamSize,
+                colorA: _hex(_teamAColor),
+                colorB: _hex(_teamBColor),
+                filledA: _teamAMembers.length,
+                filledB: _teamBMembers.length,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              Text(
+                '${_teamSize >= 5 ? 'Cancha completa' : 'Media cancha'}. '
+                '${_missing == 0 ? 'Equipos completos.' : _missing == 1 ? 'Falta 1 jugador.' : 'Faltan $_missing jugadores.'}',
+                style: _helpStyle,
+              ),
+              const SizedBox(height: 22),
+              _label('A cuántos puntos'),
+              _segmented([
+                for (final p in const [11, 15, 21, 31])
+                  (
+                    label: '$p',
+                    active: !_customScore && _targetScore == p,
+                    onTap: () => setState(() {
+                      _targetScore = p;
+                      _customScore = false;
+                    }),
+                  ),
+                (
+                  label: 'Otro',
+                  active: _customScore,
+                  onTap: () => setState(() => _customScore = true),
+                ),
+              ]),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _customScore
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Center(child: _scoreStepper()),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
 
               // ── Equipos ──
-              _sectionCard(
-                child: Column(
-                  children: [
-                    _teamSection('Equipo A', _teamAName, _teamAColor, true,
-                        (v) { _teamAName = v.isEmpty ? 'Equipo A' : v; },
-                        (c) => setState(() => _teamAColor = c)),
-                    const SizedBox(height: 16),
-                    Container(height: 1, color: AppColors.white(0.08)),
-                    const SizedBox(height: 16),
-                    _teamSection('Equipo B', _teamBName, _teamBColor, false,
-                        (v) { _teamBName = v.isEmpty ? 'Equipo B' : v; },
-                        (c) => setState(() => _teamBColor = c)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
+              _section('Equipos'),
+              _teamSection(_teamACtrl, 'Equipo A', _teamAColor,
+                  (v) => _teamAName = v.trim().isEmpty ? 'Equipo A' : v,
+                  (c) => setState(() => _teamAColor = c)),
+              const SizedBox(height: 24),
+              _teamSection(_teamBCtrl, 'Equipo B', _teamBColor,
+                  (v) => _teamBName = v.trim().isEmpty ? 'Equipo B' : v,
+                  (c) => setState(() => _teamBColor = c)),
 
               // ── Invitar amigos ──
               if (_friends.isNotEmpty) ...[
-                _sectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _label('Invitar amigos'),
-                      _youRow(),
-                      for (var i = 0; i < _friends.length; i++) ...[
-                        if (i > 0)
-                          Container(height: 1, color: AppColors.white(0.06)),
-                        _friendRow(_friends[i]),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
+                _section('Quiénes juegan'),
+                _youRow(),
+                for (final f in _friends) ...[hairline(), _friendRow(f)],
               ],
 
               // ── Visibilidad ──
-              _visibilityCard(),
-              const SizedBox(height: 12),
+              _section('Quién puede sumarse'),
+              _visibilityRow(),
+              const SizedBox(height: 18),
+              hairline(),
 
-              // ── Configuraciones personalizadas (recompensa + requisitos) ──
-              _customConfigCard(),
-              const SizedBox(height: 12),
+              // ── Premio y requisitos (plegado) ──
+              _customConfig(),
+              hairline(),
 
-              // ── Notas ──
-              _sectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _label('Notas (opcional)'),
-                    TextField(
-                      controller: _notesCtrl,
-                      maxLines: 2,
-                      style: AppText.grotesk(size: 14, color: Colors.white),
-                      cursorColor: AppColors.accent,
-                      // Input plano: filled sin borde; el foco se marca con acento.
-                      decoration: InputDecoration(
-                        hintText: 'Ej. nivel intermedio, traer pelota',
-                        hintStyle: AppText.grotesk(size: 13, color: AppColors.white(0.35)),
-                        filled: false,
-                        isDense: true,
-                        contentPadding:
-                            const EdgeInsets.only(bottom: 8, top: 4),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide:
-                              BorderSide(color: AppColors.white(0.12)),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.accent, width: 2),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              // ── Opcionales ──
+              const SizedBox(height: 28),
+              _label('Título (opcional)'),
+              TextField(
+                controller: _titleCtrl,
+                maxLength: 40,
+                style: _fieldStyle,
+                cursorColor: AppColors.accent,
+                decoration: _fieldDecoration(
+                    'Pickup en ${_selected?.name ?? "cancha"}'),
               ),
-              const SizedBox(height: 24),
-
-              // ── Crear ──
-              PressableWidget(
-                onTap: _saving ? null : _create,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  // CTA plano: acento pleno, sin borde negro ni sombra dura
-                  // (mismo lenguaje que "Compartir resultado" del detalle).
-                  decoration: BoxDecoration(
-                    color: _saving ? AppColors.white(0.1) : AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppShape.rBtn),
-                    boxShadow: _saving
-                        ? null
-                        : AppFx.hardShadow(offset: const Offset(0, 3)),
-                  ),
-                  alignment: Alignment.center,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 22, height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white70),
-                        )
-                      : Text('CREAR PICKUP',
-                          style: AppText.archivo(
-                              size: 14, weight: FontWeight.w800, letterSpacing: 0.04, color: Colors.white)),
-                ),
+              const SizedBox(height: 22),
+              _label('Notas (opcional)'),
+              TextField(
+                controller: _notesCtrl,
+                minLines: 1,
+                maxLines: 3,
+                style: _fieldStyle,
+                cursorColor: AppColors.accent,
+                decoration:
+                    _fieldDecoration('Ej. nivel intermedio, traer pelota'),
               ),
             ],
           ),
@@ -452,89 +395,142 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
     );
   }
 
-  // ── Card de sección: fill sutil, sin borde ni sombra (mismo lenguaje
-  // editorial que el perfil: un solo nivel de "caja" por sección). ──
-  Widget _sectionCard({required Widget child}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-      ),
-      child: child,
-    );
+  /// Lugares que quedan por completar entre los dos equipos.
+  int get _missing =>
+      (_teamSize * 2 - _teamAMembers.length - _teamBMembers.length)
+          .clamp(0, 10);
+
+  TextStyle get _fieldStyle => AppText.grotesk(size: 16);
+
+  TextStyle get _helpStyle =>
+      AppText.grotesk(size: 14, color: AppColors.white(0.65), height: 1.35);
+
+  /// Los campos son una línea, sin caja, y arrancan todos en el mismo borde.
+  InputDecoration _fieldDecoration(String hint,
+          {String? prefix, Color focus = AppColors.accent}) =>
+      hairlineField(hint: hint, prefix: prefix, focus: focus, hintSize: 16)
+          .copyWith(
+        hintStyle: AppText.grotesk(size: 16, color: AppColors.white(0.5)),
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: AppColors.white(0.2)),
+        ),
+      );
+
+  String get _whenLabel {
+    final w = _when;
+    if (w == null) return 'Elegir fecha y hora';
+    const dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+    final hh = w.hour.toString().padLeft(2, '0');
+    final mm = w.minute.toString().padLeft(2, '0');
+    return '${dias[w.weekday - 1]} ${w.day}/${w.month}, $hh:$mm';
   }
 
-  // ── Visibilidad: pickup público = se muestra en el detalle de la cancha y
-  // cualquiera puede unirse sin código de invitación. ──
-  Widget _visibilityCard() {
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _submitBar(double bottomPad) {
+    // El teclado ya empuja la barra: sumarle el margen del sistema la despegaba.
+    final kb = MediaQuery.of(context).viewInsets.bottom > 0;
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + (kb ? 0 : bottomPad)),
+      decoration: BoxDecoration(
+        color: AppColors.bgElev,
+        border: Border(top: BorderSide(color: AppColors.white(0.08))),
+      ),
+      child: Row(
         children: [
-          _label('Visibilidad'),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _isPublic
-                      ? AppColors.accent.withAlpha(30)
-                      : AppColors.white(0.05),
-                  borderRadius: BorderRadius.circular(12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_teamSize}v$_teamSize a $_targetScore',
+                  style: AppText.archivo(size: 16, weight: FontWeight.w800),
                 ),
-                child: Icon(_isPublic ? Icons.public : Icons.lock_outline,
-                    size: 20,
-                    color: _isPublic ? AppColors.accent : AppColors.white(0.5)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Pickup público',
-                        style: AppText.grotesk(
-                            size: 14,
-                            weight: FontWeight.w700,
-                            color: Colors.white)),
-                    const SizedBox(height: 2),
-                    Text(
-                      _isPublic
-                          ? 'Se va a mostrar en el detalle de la cancha. Cualquiera podrá unirse sin invitación.'
-                          : 'Solo se unen quienes reciban tu invitación.',
-                      style: AppText.grotesk(
-                          size: 11, color: AppColors.white(0.45)),
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  _when == null ? 'Falta elegir cuándo' : _whenLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.grotesk(
+                      size: 14, color: AppColors.white(0.7)),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 176,
+            child: PressableWidget(
+              onTap: _saving ? null : _create,
+              child: primaryButton(
+                'Crear pickup',
+                enabled: !_saving,
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.5, color: Colors.white70),
+                      )
+                    : null,
               ),
-              const SizedBox(width: 10),
-              Switch(
-                value: _isPublic,
-                onChanged: _saving
-                    ? null
-                    : (v) => setState(() => _isPublic = v),
-                activeTrackColor: AppColors.accent,
-                inactiveTrackColor: AppColors.white(0.12),
-                inactiveThumbColor: AppColors.white(0.5),
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  /// Título de cada parte del formulario. El aire va ARRIBA: el título queda
+  /// pegado a lo suyo y separado de lo anterior.
+  Widget _section(String title) => Padding(
+        padding: const EdgeInsets.only(top: 40, bottom: 16),
+        child: Text(
+          title,
+          style: AppText.archivo(size: 20, weight: FontWeight.w800),
+        ),
+      );
+
+  // ── Visibilidad: pickup público = se muestra en el detalle de la cancha y
+  // cualquiera puede unirse sin código de invitación. ──
+  Widget _visibilityRow() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _segmented([
+          (
+            label: 'Con código',
+            active: !_isPublic,
+            onTap: () {
+              if (!_saving) setState(() => _isPublic = false);
+            },
+          ),
+          (
+            label: 'Cualquiera',
+            active: _isPublic,
+            onTap: () {
+              if (!_saving) setState(() => _isPublic = true);
+            },
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(
+          _isPublic
+              ? 'Aparece en la página de la cancha y se puede sumar cualquiera, sin invitación.'
+              : 'Solo se suman quienes reciban tu invitación.',
+          style: _helpStyle,
+        ),
+      ],
+    );
+  }
+
   // ── Configuraciones personalizadas (box desplegable): recompensas
   // (1 o varios tipos a la vez) + requisitos/reglas (informativos). ──
   static const _rewardTypes = [
-    ('organizador', Icons.emoji_events_outlined, 'Premio del organizador'),
-    ('indumentaria', Icons.checkroom_outlined, 'Indumentaria'),
-    ('accesorios', Icons.sports_baseball_outlined, 'Accesorios'),
-    ('otro', Icons.category_outlined, 'Otro'),
+    ('organizador', 'Premio del organizador'),
+    ('indumentaria', 'Indumentaria'),
+    ('accesorios', 'Accesorios'),
+    ('otro', 'Otro'),
   ];
 
   final Map<String, TextEditingController> _rewardCtrls = {};
@@ -620,49 +616,49 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
   int get _configCount =>
       _rewards.length + _settings.where((s) => s.isWellFormed).length;
 
-  Widget _customConfigCard() {
-    return _sectionCard(
-      child: Column(
+  Widget _customConfig() {
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           PressableWidget(
             onTap: _saving
                 ? null
                 : () => setState(() => _configOpen = !_configOpen),
-            child: Row(
-              children: [
-                Icon(Icons.tune,
-                    size: 18,
-                    color: _configCount > 0
-                        ? AppColors.accent
-                        : AppColors.white(0.55)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text('Configuraciones personalizadas',
-                      style: AppText.grotesk(
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: Colors.white)),
-                ),
-                if (_configCount > 0) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(AppShape.rChip),
+            child: Container(
+              color: _bgColor,
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Premio y requisitos',
+                            style: AppText.archivo(
+                                size: 16, weight: FontWeight.w800)),
+                        const SizedBox(height: 3),
+                        Text(
+                          switch (_configCount) {
+                            0 => 'Opcional: premio, edad, altura, nivel',
+                            1 => '1 configurado',
+                            final n => '$n configurados',
+                          },
+                          style: _helpStyle.copyWith(
+                              color: _configCount > 0
+                                  ? AppColors.accent
+                                  : null),
+                        ),
+                      ],
                     ),
-                    child: Text('$_configCount',
-                        style: AppText.grotesk(
-                            size: 11,
-                            weight: FontWeight.w700,
-                            color: Colors.white)),
                   ),
-                  const SizedBox(width: 8),
+                  AnimatedRotation(
+                    duration: const Duration(milliseconds: 180),
+                    turns: _configOpen ? 0.5 : 0,
+                    child: Icon(Icons.expand_more,
+                        size: 24, color: AppColors.white(0.7)),
+                  ),
                 ],
-                Icon(_configOpen ? Icons.expand_less : Icons.expand_more,
-                    color: AppColors.white(0.6)),
-              ],
+              ),
             ),
           ),
           // Cuerpo desplegable: recompensas + requisitos.
@@ -675,26 +671,19 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
             secondChild: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 14),
-                Container(height: 1, color: AppColors.white(0.06)),
-                const SizedBox(height: 14),
-                _label('Recompensa (opcional)'),
-                const SizedBox(height: 2),
+                _label('Premio para el ganador'),
                 Text(
-                    'Premiá al ganador del pickup. Podés elegir 1 o varios tipos. '
+                    'Podés elegir uno o varios. '
                     'No se permiten premios en dinero.',
-                    style:
-                        AppText.grotesk(size: 11, color: AppColors.white(0.45))),
+                    style: _helpStyle),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final (type, icon, label) in _rewardTypes)
-                      _rewardChip(
-                        type,
-                        icon,
-                        label,
+                    for (final (type, label) in _rewardTypes)
+                      AppChip(
+                        label: label,
                         active: _rewardOf(type) != null,
                         onTap: () {
                           setState(() {
@@ -727,15 +716,13 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                           PickupReward(type: r.type, detail: v.trim())),
                     ),
                 ],
-                const SizedBox(height: 18),
-                Container(height: 1, color: AppColors.white(0.06)),
-                const SizedBox(height: 14),
+                const SizedBox(height: 26),
                 _requirementsSection(),
+                const SizedBox(height: 22),
               ],
             ),
           ),
         ],
-      ),
     );
   }
 
@@ -744,9 +731,8 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _label('Requisitos'),
-        const SizedBox(height: 2),
-        Text('Reglas para unirse a este pickup (informativas).',
-            style: AppText.grotesk(size: 11, color: AppColors.white(0.45))),
+        Text('Se muestran a quien se quiera sumar. La app no los controla.',
+            style: _helpStyle),
         const SizedBox(height: 10),
         _toggleRow(
           'edad',
@@ -892,8 +878,8 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
     final on = value ?? _settingOn(type);
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.white(0.5)),
-        const SizedBox(width: 8),
+        Icon(icon, size: 20, color: AppColors.white(0.7)),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -902,7 +888,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 children: [
                   Text(label,
                       style: AppText.grotesk(
-                          size: 13, color: AppColors.white(0.85))),
+                          size: 16, color: AppColors.white(0.95))),
                   if (helpOnTap != null) ...[
                     const SizedBox(width: 4),
                     GestureDetector(
@@ -930,7 +916,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 const SizedBox(height: 1),
                 Text(subtitle,
                     style: AppText.grotesk(
-                        size: 11, color: AppColors.white(0.45))),
+                        size: 13, color: AppColors.white(0.65))),
               ],
             ],
           ),
@@ -943,63 +929,17 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                   ? onChanged(v)
                   : _toggleSetting(type, PickupSetting(type: type)),
           activeTrackColor: AppColors.accent,
+          activeThumbColor: AppColors.onAccent,
           inactiveTrackColor: AppColors.white(0.12),
-          inactiveThumbColor: AppColors.white(0.5),
+          inactiveThumbColor: AppColors.white(0.7),
+          trackOutlineColor: WidgetStatePropertyAll(AppColors.white(0.2)),
         ),
       ],
     );
   }
 
-  Widget _requirementChip(String label, bool active, VoidCallback onTap) {
-    return PressableWidget(
-      onTap: _saving ? null : onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? AppColors.accent : AppColors.white(0.05),
-          borderRadius: BorderRadius.circular(AppShape.rChip),
-        ),
-        child: Text(label,
-            style: AppText.grotesk(
-              size: 12,
-              weight: FontWeight.w700,
-              color: active ? Colors.white : AppColors.white(0.7),
-            )),
-      ),
-    );
-  }
-
-  Widget _rewardChip(String type, IconData icon, String label,
-      {required bool active, required VoidCallback onTap}) {
-    return PressableWidget(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? AppColors.accent : AppColors.white(0.05),
-          borderRadius: BorderRadius.circular(AppShape.rChip),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon,
-                size: 14,
-                color:
-                    active ? Colors.white : AppColors.white(0.55)),
-            const SizedBox(width: 6),
-            Text(label,
-                style: AppText.grotesk(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: active ? Colors.white : AppColors.white(0.7),
-                )),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _requirementChip(String label, bool active, VoidCallback onTap) =>
+      AppChip(label: label, active: active, onTap: _saving ? null : onTap);
 
   Widget _configField(TextEditingController ctrl,
       {required bool numeric,
@@ -1011,66 +951,79 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       keyboardType: numeric ? TextInputType.number : TextInputType.text,
       inputFormatters:
           numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
-      style: AppText.grotesk(size: 14, color: Colors.white),
+      style: _fieldStyle,
       cursorColor: AppColors.accent,
-      decoration: InputDecoration(
-        hintText: hint,
-        prefixText: prefix,
-        hintStyle: AppText.grotesk(size: 13, color: AppColors.white(0.35)),
-        prefixStyle: AppText.grotesk(size: 13, color: AppColors.white(0.45)),
-        filled: false,
-                        isDense: true,
-                        contentPadding:
-                            const EdgeInsets.only(bottom: 8, top: 4),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide:
-                              BorderSide(color: AppColors.white(0.12)),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppColors.accent, width: 2),
-                        ),
-      ),
+      decoration: _fieldDecoration(hint, prefix: prefix),
       onChanged: onChanged,
     );
   }
 
-  // ── Sección de equipo (label + nombre + colores) ──
-  Widget _teamSection(String label, String name, String colorHex, bool isA,
-      ValueChanged<String> onNameChanged, ValueChanged<String> onColorChanged) {
+  // ── Equipo: nombre (con su color al lado) y paleta ──
+  Widget _teamSection(
+    TextEditingController ctrl,
+    String fallback,
+    String colorHex,
+    ValueChanged<String> onNameChanged,
+    ValueChanged<String> onColorChanged,
+  ) {
+    final color = _hex(colorHex);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label(label),
-        const SizedBox(height: 4),
-        _teamNameField(name, _hex(colorHex), onNameChanged),
-        const SizedBox(height: 10),
-        _colorRow(colorHex, onColorChanged),
+        TextField(
+          controller: ctrl,
+          onChanged: onNameChanged,
+          style: AppText.archivo(size: 18, weight: FontWeight.w800),
+          cursorColor: color,
+          decoration: _fieldDecoration(fallback, focus: color).copyWith(
+            prefixIconConstraints: const BoxConstraints(),
+            prefixIcon: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 14,
+                height: 14,
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final pc in _presetColors)
+              _colorCircle(
+                  pc.$2, colorHex == pc.$1, () => onColorChanged(pc.$1)),
+          ],
+        ),
       ],
     );
   }
 
   Widget _courtDropdown() {
     if (_selected == null) {
-      return Text('No hay canchas disponibles',
-          style: AppText.grotesk(size: 14, color: AppColors.white(0.4)));
+      return Text('No hay canchas disponibles', style: _helpStyle);
     }
-    // Input plano: fill sutil, sin borde (el chevron del dropdown ya da la
-    // affordance).
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.white(0.12))),
+        border: Border(bottom: BorderSide(color: AppColors.white(0.2))),
       ),
       child: DropdownButton<Court>(
         value: _selected,
         isExpanded: true,
         underline: const SizedBox.shrink(),
-        dropdownColor: _bgColor,
-        style: AppText.grotesk(size: 14, color: Colors.white),
-        iconEnabledColor: AppColors.white(0.5),
+        dropdownColor: AppColors.card,
+        borderRadius: BorderRadius.circular(AppShape.rField),
+        menuMaxHeight: 420,
+        style: _fieldStyle,
+        icon: const Icon(Icons.expand_more, size: 22),
+        iconEnabledColor: AppColors.white(0.7),
         items: [
           for (final c in _courts)
-            DropdownMenuItem(value: c, child: Text(c.name)),
+            DropdownMenuItem(value: c, child: Text(c.name, overflow: TextOverflow.ellipsis)),
         ],
         // Al cambiar de cancha, el horario elegido puede quedar fuera del nuevo
         // rango: lo limpiamos para forzar re-selección dentro del horario válido.
@@ -1089,26 +1042,24 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       onTap: _openDatePicker,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.white(0.12))),
+          color: _bgColor,
+          border: Border(bottom: BorderSide(color: AppColors.white(0.2))),
         ),
         child: Row(
           children: [
-            Icon(Icons.calendar_today, size: 16, color: AppColors.white(0.5)),
-            const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _when == null
-                    ? 'Elegir fecha y hora'
-                    : '${_when!.day}/${_when!.month}/${_when!.year} · ${_when!.hour.toString().padLeft(2, '0')}:${_when!.minute.toString().padLeft(2, '0')}',
+                _whenLabel,
                 style: AppText.grotesk(
-                  size: 14,
-                  color: _when == null ? AppColors.white(0.4) : Colors.white,
+                  size: 16,
+                  color: _when == null ? AppColors.white(0.6) : Colors.white,
                 ),
               ),
             ),
-            Icon(Icons.chevron_right, size: 18, color: AppColors.white(0.3)),
+            Icon(Icons.calendar_today_outlined,
+                size: 19, color: AppColors.white(0.7)),
           ],
         ),
       ),
@@ -1129,43 +1080,6 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() => _when = picked);
-  }
-
-  Widget _teamNameField(String value, Color cursorColor, ValueChanged<String> onChanged) {
-    return TextField(
-      controller: TextEditingController(text: value),
-      onChanged: onChanged,
-      style: AppText.grotesk(size: 14, color: Colors.white),
-      cursorColor: cursorColor,
-      // Input plano: filled sin borde; el foco toma el color del equipo.
-      decoration: InputDecoration(
-        hintText: 'Nombre del equipo',
-        hintStyle: AppText.grotesk(size: 13, color: AppColors.white(0.3)),
-        filled: false,
-                        isDense: true,
-                        contentPadding:
-                            const EdgeInsets.only(bottom: 8, top: 4),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide:
-                              BorderSide(color: AppColors.white(0.12)),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: cursorColor, width: 2),
-                        ),
-      ),
-    );
-  }
-
-  Widget _colorRow(String current, ValueChanged<String> onSelect) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (final pc in _presetColors) ...[
-          _colorCircle(pc.$2, current == pc.$1, () => onSelect(pc.$1)),
-          if (pc != _presetColors.last) const SizedBox(width: 10),
-        ],
-      ],
-    );
   }
 
   /// Equipos completos: no deja asignar más amigos (el cupo lo marca
@@ -1200,15 +1114,15 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       child: Row(
         children: [
           CircleAvatar(
-            radius: 14,
+            radius: 18,
             backgroundColor: inB ? _hex(_teamBColor) : _hex(_teamAColor),
-            child: const Icon(Icons.person, size: 16, color: Colors.white),
+            child: const Icon(Icons.person, size: 20, color: Colors.white),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text('Vos',
                 style: AppText.grotesk(
-                    size: 13, weight: FontWeight.w600, color: Colors.white)),
+                    size: 16, weight: FontWeight.w600, color: Colors.white)),
           ),
           _teamToggle('A', inA, _hex(_teamAColor),
               _saving ? () {} : () => _moveSelfTo(false)),
@@ -1234,13 +1148,13 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       child: Row(
         children: [
           CircleAvatar(
-            radius: 14,
+            radius: 18,
             backgroundColor: assignedColor ?? AppColors.white(0.15),
             child: Text(initial,
                 style: AppText.grotesk(
                     size: 12, weight: FontWeight.w700, color: Colors.white)),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1248,10 +1162,10 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 Text(name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(size: 13, weight: FontWeight.w600, color: Colors.white)),
+                    style: AppText.grotesk(size: 16, weight: FontWeight.w600, color: Colors.white)),
                 if (f.friendHandle.isNotEmpty)
                   Text(f.friendHandle,
-                      style: AppText.grotesk(size: 10, color: AppColors.white(0.4))),
+                      style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
               ],
             ),
           ),
@@ -1284,8 +1198,15 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
   // ── Helpers ──
 
   static Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: microLabel(text),
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          text,
+          style: AppText.grotesk(
+            size: 14,
+            weight: FontWeight.w600,
+            color: AppColors.white(0.7),
+          ),
+        ),
       );
 
   /// Selector segmentado: una sola barra con opciones de igual ancho, la activa
@@ -1296,7 +1217,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.white(0.10)),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppShape.rChip),
       ),
       child: Row(
@@ -1307,7 +1228,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 onTap: s.onTap,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: s.active ? AppColors.accent : Colors.transparent,
@@ -1316,9 +1237,10 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                   child: Text(
                     s.label,
                     style: AppText.grotesk(
-                      size: 13,
+                      size: 15,
                       weight: FontWeight.w700,
-                      color: s.active ? Colors.white : AppColors.white(0.55),
+                      color:
+                          s.active ? AppColors.onAccent : AppColors.white(0.75),
                     ),
                   ),
                 ),
@@ -1329,13 +1251,12 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
     );
   }
 
-  /// Ajuste fino de la puntuación (para valores que no son preset). Pill con
-  /// [−] valor pts [+], en la misma lengua visual que el resto.
+  /// Puntaje a medida (para valores que no son preset): [−] valor [+].
   Widget _scoreStepper() {
     return Container(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.white(0.10)),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppShape.rBtn),
       ),
       child: Row(
@@ -1359,7 +1280,7 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
                 const SizedBox(width: 4),
                 Text('pts',
                     style:
-                        AppText.grotesk(size: 11, color: AppColors.white(0.4))),
+                        AppText.grotesk(size: 14, color: AppColors.white(0.7))),
               ],
             ),
           ),
@@ -1375,10 +1296,10 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
     return PressableWidget(
       onTap: onTap,
       child: Container(
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         decoration: BoxDecoration(
-          color: AppColors.white(0.08),
+          color: AppColors.white(0.1),
           borderRadius: BorderRadius.circular(AppShape.rBtn),
         ),
         child: Icon(icon, color: Colors.white, size: 18),
@@ -1391,8 +1312,8 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
@@ -1414,11 +1335,11 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        width: 32,
-        height: 32,
+        width: 44,
+        height: 44,
         decoration: BoxDecoration(
           color: active ? teamColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          shape: BoxShape.circle,
           border: Border.all(
             color: active ? teamColor : AppColors.white(0.2),
             width: 1.5,
@@ -1428,9 +1349,9 @@ class _PickupCreateScreenState extends State<PickupCreateScreen> {
         child: Text(
           label,
           style: AppText.grotesk(
-            size: 12,
+            size: 15,
             weight: FontWeight.w800,
-            color: active ? Colors.white : AppColors.white(0.4),
+            color: active ? Colors.white : AppColors.white(0.7),
           ),
         ),
       ),

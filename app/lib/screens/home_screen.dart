@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/court_filters.dart';
 import '../data/courts.dart';
 import '../data/models.dart';
 import '../services/analytics_service.dart';
@@ -18,7 +19,6 @@ import '../services/location_service.dart';
 import '../services/route_service.dart';
 import '../services/notifications_service.dart';
 import '../services/play_session_service.dart';
-import '../services/profiles_provider.dart';
 import '../services/court_owner_cache.dart';
 import '../services/session.dart';
 import 'ranking_screen.dart';
@@ -29,8 +29,8 @@ import '../services/session_alarms.dart';
 import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_chip.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/court_image.dart';
+import '../widgets/court_lines.dart';
+import '../widgets/court_photo_flight.dart';
 import '../widgets/court_marker_icon.dart';
 import '../widgets/offline_pill.dart';
 import '../widgets/permissions_modal.dart';
@@ -49,28 +49,28 @@ const CameraPosition _kInitialCam = CameraPosition(
   zoom: 12,
 );
 
-// Mapa DARK: geometría oscura, calles grises, agua azul oscuro,
-// POIs/transit ocultos.
+// Mapa DARK en los azules de la app (con grises neutros los paneles parecían
+// de otra aplicación). POIs/transit ocultos.
 const _kMapStyle = '''
 [
-  {"elementType":"geometry","stylers":[{"color":"#1a1a1a"}]},
+  {"elementType":"geometry","stylers":[{"color":"#0F1621"}]},
   {"elementType":"labels.icon","stylers":[{"visibility":"off"}]},
-  {"elementType":"labels.text.fill","stylers":[{"color":"#888888"}]},
-  {"elementType":"labels.text.stroke","stylers":[{"color":"#1a1a1a"}]},
-  {"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#2a2a2a"}]},
+  {"elementType":"labels.text.fill","stylers":[{"color":"#8E99AB"}]},
+  {"elementType":"labels.text.stroke","stylers":[{"color":"#0F1621"}]},
+  {"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#1C2533"}]},
   {"featureType":"administrative.land_parcel","stylers":[{"visibility":"off"}]},
-  {"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#cccccc"}]},
-  {"featureType":"administrative.neighborhood","elementType":"labels.text.fill","stylers":[{"color":"#888888"}]},
+  {"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#D5DBE5"}]},
+  {"featureType":"administrative.neighborhood","elementType":"labels.text.fill","stylers":[{"color":"#8E99AB"}]},
   {"featureType":"poi","stylers":[{"visibility":"off"}]},
-  {"featureType":"road","elementType":"geometry","stylers":[{"color":"#2a2a2a"}]},
-  {"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#1a1a1a"}]},
-  {"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#666666"}]},
-  {"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#333333"}]},
-  {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#3a3a3a"}]},
-  {"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#2a2a2a"}]},
-  {"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#777777"}]},
+  {"featureType":"road","elementType":"geometry","stylers":[{"color":"#1C2533"}]},
+  {"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#0F1621"}]},
+  {"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#77839A"}]},
+  {"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#232E3F"}]},
+  {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#2B384C"}]},
+  {"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#1C2533"}]},
+  {"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#8A96AC"}]},
   {"featureType":"transit","stylers":[{"visibility":"off"}]},
-  {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0d2137"}]},
+  {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0A2340"}]},
   {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#4a6fa5"}]}
 ]
 ''';
@@ -93,6 +93,11 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<String>? onSelectCourt;
   final VoidCallback? onOpenFilters;
 
+  /// Filtros vigentes (los guarda el shell: los comparte la pantalla de
+  /// filtros).
+  final CourtFilters filters;
+  final ValueChanged<CourtFilters>? onFiltersChanged;
+
   const HomeScreen({
     super.key,
     required this.courts,
@@ -100,6 +105,8 @@ class HomeScreen extends StatefulWidget {
     this.onFocusConsumed,
     this.onSelectCourt,
     this.onOpenFilters,
+    this.filters = const CourtFilters(),
+    this.onFiltersChanged,
   });
 
   @override
@@ -130,9 +137,6 @@ class _HomeScreenState extends State<HomeScreen>
   // ubicación) y reaccionar centrando el mapa sin esperar el botón.
   LocationService? _locSvc;
 
-  // Filtros rápidos activos (chips debajo del buscador). "Cerca" ordena por
-  // cercanía a la ubicación del usuario; el resto filtra la lista.
-  final Set<String> _activeFilters = {'Cerca'};
   Position? _userPos;
 
   // Marca de ruta (waypoint estilo GTA): cancha destino, modo elegido y la
@@ -212,20 +216,12 @@ class _HomeScreenState extends State<HomeScreen>
   Set<Circle> _circles = {};
 
   void _applyFilters() {
-    final list = widget.courts.where((c) {
-      if (_activeFilters.contains('Abierto ahora') &&
-          c.status != CourtStatus.open) {
-        return false;
-      }
-      if (_activeFilters.contains('Iluminada') && !c.lit) return false;
-      if (_activeFilters.contains('Gratis') && !c.free) return false;
-      if (_activeFilters.contains('Interior') && c.type != 'Interior') {
-        return false;
-      }
-      return true;
-    }).toList();
+    final list = widget.courts
+        .where((c) => widget.filters.matches(c,
+            lat: _userPos?.latitude, lng: _userPos?.longitude))
+        .toList();
 
-    if (_activeFilters.contains('Cerca') && _userPos != null) {
+    if (widget.filters.near && _userPos != null) {
       final p = _userPos!;
       list.sort(
         (a, b) =>
@@ -245,26 +241,23 @@ class _HomeScreenState extends State<HomeScreen>
     _rebuildMarkers();
   }
 
-  Future<void> _toggleFilter(String label) async {
-    setState(() {
-      if (_activeFilters.contains(label)) {
-        _activeFilters.remove(label);
-      } else {
-        _activeFilters.add(label);
-      }
-    });
+  /// Chip rápido: cambia un filtro. La lista se recalcula en didUpdateWidget,
+  /// igual que cuando se aplican desde la pantalla de filtros.
+  Future<void> _toggleFilter(String label, CourtFilters next) async {
     // Al activar "Cerca" sin ubicación todavía, la pedimos para poder ordenar.
-    if (label == 'Cerca' &&
-        _activeFilters.contains('Cerca') &&
-        _userPos == null) {
+    if (next.near && !widget.filters.near && _userPos == null) {
       await _ensureUserPosition();
+      if (!mounted) return;
     }
-    setState(_applyFilters);
-    _syncPageToIndex();
+    widget.onFiltersChanged?.call(next);
     AnalyticsService.event('map_filter', {
       'filter': label,
-      'active': _activeFilters.contains(label),
-      'results': _filtered.length,
+      'active': next.count > widget.filters.count ||
+          (next.near && !widget.filters.near),
+      'results': widget.courts
+          .where((c) => next.matches(c,
+              lat: _userPos?.latitude, lng: _userPos?.longitude))
+          .length,
     });
   }
 
@@ -534,7 +527,8 @@ class _HomeScreenState extends State<HomeScreen>
   void didUpdateWidget(HomeScreen old) {
     super.didUpdateWidget(old);
     if (!identical(old.courts, widget.courts) ||
-        old.courts.length != widget.courts.length) {
+        old.courts.length != widget.courts.length ||
+        !identical(old.filters, widget.filters)) {
       _applyFilters();
       _syncPageToIndex();
     }
@@ -882,7 +876,10 @@ class _HomeScreenState extends State<HomeScreen>
                 top: 54,
                 left: 16,
                 right: 16,
-                child: KeyedSubtree(key: TourKeys.search, child: _searchBar()),
+                child: KeyedSubtree(
+                  key: TourKeys.search,
+                  child: Builder(builder: _searchBar),
+                ),
               ),
               if (_showSearch && _predictions.isNotEmpty)
                 Positioned(
@@ -949,35 +946,19 @@ class _HomeScreenState extends State<HomeScreen>
               // su página y volvía a la primera cancha.
               Positioned(
                 left: 16,
-                bottom: 322,
+                bottom: _controlsBottom,
                 child: _waypointCourt != null
                     ? _routeChip()
                     : const SizedBox.shrink(),
               ),
               Positioned(
                 right: 16,
-                bottom: 322,
-                child: Column(
-                  children: [
-                    // Ranking y reseñas en el mapa necesitan red.
-                    if (!context.select<Session, bool>((s) => s.offline)) ...[
-                      KeyedSubtree(
-                          key: TourKeys.ranking, child: _rankingBtn()),
-                      const SizedBox(height: 10),
-                      _reviewToggleBtn(),
-                      const SizedBox(height: 10),
-                    ],
-                    if (context.read<Session>().isAdmin) ...[
-                      _devControls(),
-                      const SizedBox(height: 10),
-                    ],
-                    _locateBtn(),
-                  ],
-                ),
+                bottom: _controlsBottom,
+                child: Builder(builder: _mapControls),
               ),
               if (_mockMode)
                 Positioned(
-                  bottom: 306,
+                  bottom: _controlsBottom - 16,
                   left: 0,
                   right: 0,
                   child: Center(
@@ -1027,7 +1008,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
               Positioned(
-                bottom: 128,
+                bottom: _cardBottom,
                 left: 0,
                 right: 0,
                 child: _filtered.isEmpty
@@ -1042,70 +1023,105 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _searchBar() {
+  /// Va dentro de un Builder (ídem [_mapControls]): `context.select` no se puede
+  /// usar con el contexto de afuera desde el LayoutBuilder del mapa.
+  Widget _searchBar(BuildContext context) {
     final offline = context.select<Session, bool>((s) => s.offline);
+    final active = widget.filters.count;
     return Row(
       children: [
         if (offline)
           const Expanded(child: Center(child: OfflinePill()))
         else
-        Expanded(
-          child: _glassContainer(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            radius: AppShape.rBtn,
-            child: Row(
-              children: [
-                Icon(Icons.search, size: 16, color: AppColors.white(0.5)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onTap: () => setState(() => _showSearch = true),
-                    onChanged: _onSearch,
-                    style: AppText.grotesk(size: 14),
-                    cursorColor: AppColors.accent,
-                    decoration: InputDecoration(
-                      hintText: 'Buscar barrio',
-                      hintStyle: AppText.grotesk(
-                        size: 14,
-                        color: AppColors.white(0.55),
+          Expanded(
+            child: _glassContainer(
+              height: 50,
+              padding: const EdgeInsets.only(left: 16),
+              radius: AppShape.rBtn,
+              child: Row(
+                children: [
+                  Icon(Icons.search, size: 22, color: AppColors.white(0.75)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onTap: () => setState(() => _showSearch = true),
+                      onChanged: _onSearch,
+                      style: AppText.grotesk(size: 16),
+                      cursorColor: AppColors.accent,
+                      decoration: InputDecoration(
+                        hintText: 'Buscar barrio',
+                        hintStyle: AppText.grotesk(
+                          size: 16,
+                          color: AppColors.white(0.65),
+                        ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
                       ),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
                     ),
                   ),
+                  if (_showSearch)
+                    IconButton(
+                      tooltip: 'Cerrar búsqueda',
+                      onPressed: () {
+                        setState(() {
+                          _showSearch = false;
+                          _predictions = [];
+                          _searchCtrl.clear();
+                        });
+                        FocusScope.of(context).unfocus();
+                      },
+                      icon: Icon(Icons.close,
+                          size: 20, color: AppColors.white(0.75)),
+                    )
+                  else
+                    const SizedBox(width: 16),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(width: 10),
+        Semantics(
+          button: true,
+          label: active == 0 ? 'Filtros' : 'Filtros, $active activos',
+          child: PressableWidget(
+            onTap: widget.onOpenFilters,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _glassContainer(
+                  width: 50,
+                  height: 50,
+                  radius: AppShape.rBtn,
+                  child: const Icon(Icons.tune, color: AppColors.ink, size: 22),
                 ),
-                if (_showSearch)
-                  PressableWidget(
-                    onTap: () {
-                      setState(() {
-                        _showSearch = false;
-                        _predictions = [];
-                        _searchCtrl.clear();
-                      });
-                      FocusScope.of(context).unfocus();
-                    },
-                    child: Icon(
-                      Icons.close,
-                      size: 16,
-                      color: AppColors.white(0.5),
+                // Cuántos hay puestos: si faltan canchas en el mapa, se
+                // entiende por qué.
+                if (active > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      constraints:
+                          const BoxConstraints(minWidth: 20, minHeight: 20),
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: AppColors.accent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$active',
+                        style: AppText.grotesk(
+                          size: 13,
+                          weight: FontWeight.w700,
+                          color: AppColors.onAccent,
+                          height: 1,
+                        ),
+                      ),
                     ),
                   ),
               ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        PressableWidget(
-          onTap: widget.onOpenFilters,
-          child: _glassContainer(
-            width: 44,
-            height: 44,
-            radius: AppShape.rBtn,
-            child: const Center(
-              child: Icon(Icons.tune, color: AppColors.ink, size: 18),
             ),
           ),
         ),
@@ -1130,21 +1146,21 @@ class _HomeScreenState extends State<HomeScreen>
                   children: [
                     Icon(
                       Icons.place_outlined,
-                      size: 16,
-                      color: AppColors.white(0.5),
+                      size: 20,
+                      color: AppColors.white(0.7),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(pred.mainText, style: AppText.grotesk(size: 14)),
+                          Text(pred.mainText, style: AppText.grotesk(size: 16)),
                           if (pred.secondaryText.isNotEmpty)
                             Text(
                               pred.secondaryText,
                               style: AppText.grotesk(
-                                size: 11,
-                                color: AppColors.white(0.5),
+                                size: 14,
+                                color: AppColors.white(0.65),
                               ),
                             ),
                         ],
@@ -1479,7 +1495,7 @@ class _HomeScreenState extends State<HomeScreen>
     return Center(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         // Plano: fill sólido sin borde (estado inactivo = todo atenuado).
         decoration: BoxDecoration(
           color: AppColors.glass,
@@ -1488,7 +1504,7 @@ class _HomeScreenState extends State<HomeScreen>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.timer_outlined, size: 15, color: AppColors.white(0.55)),
+            Icon(Icons.timer_outlined, size: 17, color: AppColors.white(0.7)),
             const SizedBox(width: 8),
             Text(
               '00:00',
@@ -1504,7 +1520,7 @@ class _HomeScreenState extends State<HomeScreen>
                 idleText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.grotesk(size: 11, color: AppColors.white(0.55)),
+                style: AppText.grotesk(size: 14, color: AppColors.white(0.75)),
               ),
             ),
           ],
@@ -1520,176 +1536,73 @@ class _HomeScreenState extends State<HomeScreen>
     final s = ps.dwellRemainingSeconds;
     final mm = (s ~/ 60).toString().padLeft(2, '0');
     final ss = (s % 60).toString().padLeft(2, '0');
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-        // Plano: sin borde; el naranja vive en el ícono y la cuenta regresiva.
-        decoration: BoxDecoration(
-          color: AppColors.glass,
-          borderRadius: BorderRadius.circular(AppShape.rBtn),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.sports_basketball, size: 15, color: AppColors.accent),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Empieza en $mm:$ss',
-                    style: AppText.archivo(
-                      size: 13,
-                      weight: FontWeight.w800,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  Text(
-                    ps.dwellCourtName ?? 'En una cancha',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(
-                      size: 10,
-                      color: AppColors.white(0.6),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Entrá en calor tranquilo: arrancamos y registramos '
-                    'tu sesión de juego por vos.',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(
-                      size: 9.5,
-                      color: AppColors.white(0.45),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            // "No juego": cancela la cuenta y silencia esta cancha por 1 h
-            // (mientras sigas adentro queda el arranque manual).
-            PressableWidget(
-              onTap: () =>
-                  context.read<PlaySessionService>().declineDwell(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.white(0.08),
-                  borderRadius: BorderRadius.circular(AppShape.rBtn),
-                ),
-                child: Text(
-                  'NO JUEGO',
-                  style: AppText.archivo(
-                    size: 10,
-                    weight: FontWeight.w800,
-                    letterSpacing: 0.04,
-                    color: AppColors.white(0.7),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            PressableWidget(
-              onTap: () => context.read<PlaySessionService>().startNow(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppShape.rBtn),
-                ),
-                child: Text(
-                  'EMPEZAR YA',
-                  style: AppText.archivo(
-                    size: 10,
-                    weight: FontWeight.w800,
-                    letterSpacing: 0.04,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return _arrivalBanner(
+      title: 'Empieza en $mm:$ss',
+      court: ps.dwellCourtName ?? 'En una cancha',
+      text: 'Entrá en calor tranquilo: la app registra tu sesión de juego sola.',
+      actions: [
+        // "No juego": cancela la cuenta y silencia esta cancha por 1 h
+        // (mientras sigas adentro queda el arranque manual).
+        _bannerBtn('No juego', false,
+            () => context.read<PlaySessionService>().declineDwell()),
+        _bannerBtn('Empezar ya', true,
+            () => context.read<PlaySessionService>().startNow()),
+      ],
     );
   }
 
   /// Banner tras "No juego": la detección de esta cancha queda silenciada 1 h,
   /// con el arranque manual a un tap por si el usuario cambia de opinión.
   Widget _manualStartBanner(BuildContext context) {
-    final ps = context.watch<PlaySessionService>();
-    final court = ps.manualStartCourt;
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-        decoration: BoxDecoration(
-          color: AppColors.glass,
-          borderRadius: BorderRadius.circular(AppShape.rBtn),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    final court = context.watch<PlaySessionService>().manualStartCourt;
+    return _arrivalBanner(
+      title: 'Detección pausada',
+      court: court?.name ?? 'En una cancha',
+      actions: [
+        _bannerBtn('Empezar ya', true,
+            () => context.read<PlaySessionService>().startManualNow()),
+      ],
+    );
+  }
+
+  Widget _arrivalBanner({
+    required String title,
+    required String court,
+    String? text,
+    required List<Widget> actions,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: _glassContainer(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.sports_basketball,
-                size: 15, color: AppColors.white(0.55)),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Detección pausada',
-                    style: AppText.archivo(
-                      size: 13,
-                      weight: FontWeight.w800,
-                      color: AppColors.white(0.85),
-                    ),
-                  ),
-                  Text(
-                    court?.name ?? 'En una cancha',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(
-                      size: 10,
-                      color: AppColors.white(0.6),
-                    ),
-                  ),
-                ],
-              ),
+            Text(title,
+                style: AppText.archivo(size: 18, weight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(
+              court,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.grotesk(size: 15, weight: FontWeight.w600),
             ),
-            const SizedBox(width: 12),
-            PressableWidget(
-              onTap: () =>
-                  context.read<PlaySessionService>().startManualNow(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppShape.rBtn),
-                ),
-                child: Text(
-                  'EMPEZAR YA',
-                  style: AppText.archivo(
-                    size: 10,
-                    weight: FontWeight.w800,
-                    letterSpacing: 0.04,
-                  ),
-                ),
+            if (text != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                text,
+                style: AppText.grotesk(
+                    size: 14, color: AppColors.white(0.7), height: 1.35),
               ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (var i = 0; i < actions.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(child: actions[i]),
+                ],
+              ],
             ),
           ],
         ),
@@ -1697,26 +1610,37 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Widget _bannerBtn(String label, bool primary, VoidCallback onTap) =>
+      _MapButton(label: label, primary: primary, onTap: onTap);
+
   Widget _quickChips() {
-    const labels = [
-      'Cerca',
-      'Abierto ahora',
-      'Iluminada',
-      'Gratis',
-      'Interior',
+    final f = widget.filters;
+    final chips = [
+      ('Cerca', f.near, f.copyWith(near: !f.near)),
+      ('Abierto ahora', f.openNow, f.copyWith(openNow: !f.openNow)),
+      ('Iluminada', f.lit, f.copyWith(lit: !f.lit)),
+      ('Gratis', f.free, f.copyWith(free: !f.free)),
+      (
+        'Interior',
+        f.type == 'Interior',
+        f.copyWith(type: () => f.type == 'Interior' ? null : 'Interior'),
+      ),
     ];
     return SizedBox(
-      height: 34,
+      height: 38,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: labels.length,
+        itemCount: chips.length,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
-        itemBuilder: (context, i) => AppChip(
-          label: labels[i],
-          active: _activeFilters.contains(labels[i]),
-          onTap: () => _toggleFilter(labels[i]),
-        ),
+        itemBuilder: (context, i) {
+          final (label, active, next) = chips[i];
+          return AppChip(
+            label: label,
+            active: active,
+            onTap: () => _toggleFilter(label, next),
+          );
+        },
       ),
     );
   }
@@ -1728,14 +1652,26 @@ class _HomeScreenState extends State<HomeScreen>
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
         child: Row(
           children: [
-            Icon(Icons.search_off, color: AppColors.white(0.5), size: 22),
-            const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Ninguna cancha coincide con los filtros',
-                style: AppText.grotesk(size: 13, color: AppColors.white(0.7)),
+                widget.filters.count == 0
+                    ? 'Todavía no hay canchas para mostrar'
+                    : 'Ninguna cancha coincide con los filtros',
+                style: AppText.grotesk(size: 16, height: 1.3),
               ),
             ),
+            if (widget.filters.count > 0) ...[
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 104,
+                child: _bannerBtn(
+                  'Limpiar',
+                  true,
+                  () => widget.onFiltersChanged
+                      ?.call(CourtFilters(near: widget.filters.near)),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1929,15 +1865,15 @@ class _HomeScreenState extends State<HomeScreen>
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Row(
                 children: [
-                  Icon(icon, size: 20, color: _kWaypointColor),
+                  Icon(icon, size: 24, color: _kWaypointColor),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(label,
                         style:
-                            AppText.grotesk(size: 14, weight: FontWeight.w700)),
+                            AppText.grotesk(size: 16, weight: FontWeight.w600)),
                   ),
                   Icon(Icons.chevron_right,
-                      size: 18, color: AppColors.white(0.35)),
+                      size: 22, color: AppColors.white(0.5)),
                 ],
               ),
             ),
@@ -1952,17 +1888,13 @@ class _HomeScreenState extends State<HomeScreen>
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                 child: Row(
                   children: [
-                    Icon(Icons.flag_rounded, size: 16, color: _kWaypointColor),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'COLOCAR MARCA · ${court.name.toUpperCase()}',
-                        maxLines: 1,
+                        'Cómo vas a ${court.name}',
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.archivo(
-                            size: 12,
-                            weight: FontWeight.w800,
-                            letterSpacing: 0.06),
+                            size: 18, weight: FontWeight.w800, height: 1.2),
                       ),
                     ),
                   ],
@@ -1971,7 +1903,7 @@ class _HomeScreenState extends State<HomeScreen>
               option(Icons.directions_walk, 'Caminando', 'walking'),
               Container(height: 1, color: AppColors.white(0.06)),
               option(
-                  Icons.directions_car_filled_outlined, 'Vehículo', 'driving'),
+                  Icons.directions_car_filled_outlined, 'En auto', 'driving'),
               if (_waypointCourt != null) ...[
                 Container(height: 1, color: AppColors.white(0.06)),
                 PressableWidget(
@@ -1984,12 +1916,12 @@ class _HomeScreenState extends State<HomeScreen>
                         horizontal: 20, vertical: 16),
                     child: Row(
                       children: [
-                        Icon(Icons.close, size: 20, color: AppColors.busy),
+                        Icon(Icons.close, size: 24, color: AppColors.busy),
                         const SizedBox(width: 14),
                         Text('Quitar marca actual',
                             style: AppText.grotesk(
-                                size: 14,
-                                weight: FontWeight.w700,
+                                size: 16,
+                                weight: FontWeight.w600,
                                 color: AppColors.busy)),
                       ],
                     ),
@@ -2250,22 +2182,89 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Botón flotante para activar/desactivar reseñas en el mapa.
-  Widget _reviewToggleBtn() {
-    return PressableWidget(
-      onTap: () async {
-        setState(() => _showMapReviews = !_showMapReviews);
-        final sp = await SharedPreferences.getInstance();
-        await sp.setBool('map_reviews_toggle', _showMapReviews);
-      },
-      child: _glassContainer(
-        width: 48,
-        height: 48,
-        radius: AppShape.rBtn,
-        child: Icon(
-          _showMapReviews ? Icons.rate_review_rounded : Icons.rate_review_outlined,
-          color: _showMapReviews ? AppColors.accent : AppColors.ink.withAlpha(140),
-          size: 22,
+  /// Dónde apoyan los controles: justo arriba de la tarjeta de la cancha.
+  static const double _cardBottom = 128;
+  static const double _cardHeight = 138;
+  static const double _controlsBottom = _cardBottom + _cardHeight + 50;
+
+  /// Controles del mapa: una sola columna, en vez de globos sueltos tapando
+  /// calles. En blanco, porque ninguno es la acción principal; el acento queda
+  /// para el que está encendido.
+  Widget _mapControls(BuildContext context) {
+    final offline = context.select<Session, bool>((s) => s.offline);
+    final items = <Widget>[
+      // Ranking y reseñas en el mapa necesitan red.
+      if (!offline) ...[
+        KeyedSubtree(
+          key: TourKeys.ranking,
+          child: _controlBtn(
+            Icons.emoji_events_outlined,
+            'Ranking',
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RankingScreen()),
+            ),
+          ),
+        ),
+        _controlBtn(
+          _showMapReviews
+              ? Icons.rate_review_rounded
+              : Icons.rate_review_outlined,
+          _showMapReviews ? 'Ocultar reseñas' : 'Mostrar reseñas',
+          () async {
+            setState(() => _showMapReviews = !_showMapReviews);
+            final sp = await SharedPreferences.getInstance();
+            await sp.setBool('map_reviews_toggle', _showMapReviews);
+          },
+          active: _showMapReviews,
+        ),
+      ],
+      if (context.read<Session>().isAdmin)
+        _controlBtn(Icons.bug_report_outlined, 'Herramientas de prueba',
+            _openDevTools,
+            active: _mockMode),
+      _controlBtn(Icons.my_location, 'Mi ubicación', _goToMyLocation,
+          loading: _locating),
+    ];
+    return _glassContainer(
+      width: 50,
+      radius: 25,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0)
+              Container(width: 26, height: 1, color: AppColors.white(0.12)),
+            items[i],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _controlBtn(IconData icon, String label, VoidCallback onTap,
+      {bool active = false, bool loading = false}) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 50,
+          height: 52,
+          child: Center(
+            child: loading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: AppColors.accent),
+                  )
+                : Icon(icon,
+                    size: 23,
+                    color: active ? AppColors.accent : AppColors.ink),
+          ),
         ),
       ),
     );
@@ -2381,14 +2380,6 @@ class _HomeScreenState extends State<HomeScreen>
   /// las opciones se desplegaban como más botones en la columna, que crecía
   /// hacia arriba hasta meterse debajo de los filtros, y el de salir del modo
   /// prueba era un ícono que no se entendía.
-  Widget _devControls() {
-    return _devBtn(
-      Icons.bug_report,
-      _mockMode ? AppColors.accent : AppColors.white(0.7),
-      _openDevTools,
-    );
-  }
-
   void _openDevTools() {
     showModalBottomSheet(
       context: context,
@@ -2531,66 +2522,6 @@ class _HomeScreenState extends State<HomeScreen>
     await wipeLocalDataAndRestart(keepSession: keepSession);
   }
 
-  Widget _devBtn(IconData icon, Color color, VoidCallback onTap) {
-    return PressableWidget(
-      onTap: onTap,
-      child: _glassContainer(
-        width: 48,
-        height: 48,
-        radius: AppShape.rBtn,
-        child: Center(child: Icon(icon, color: color, size: 22)),
-      ),
-    );
-  }
-
-  /// Botón flotante del ranking global (top de jugadores y clanes de la app).
-  Widget _rankingBtn() {
-    return PressableWidget(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const RankingScreen()),
-      ),
-      child: _glassContainer(
-        width: 48,
-        height: 48,
-        radius: AppShape.rBtn,
-        child: Center(
-          child: Icon(Icons.emoji_events, color: AppColors.accent, size: 22),
-        ),
-      ),
-    );
-  }
-
-  Widget _locateBtn() {
-    return PressableWidget(
-      onTap: _goToMyLocation,
-      child: _glassContainer(
-        width: 48,
-        height: 48,
-        radius: AppShape.rBtn,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: _locating
-              ? SizedBox(
-                  key: const ValueKey('loading'),
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.accent,
-                  ),
-                )
-              : Icon(
-                  key: const ValueKey('icon'),
-                  Icons.my_location,
-                  color: AppColors.accent,
-                  size: 22,
-                ),
-        ),
-      ),
-    );
-  }
-
   /// Chip flotante de la marca activa: modo + ETA/distancia de Google y ✕
   /// para quitarla. Si la ruta es de fallback (línea recta) muestra la
   /// distancia geodésica calculada localmente.
@@ -2612,7 +2543,7 @@ class _HomeScreenState extends State<HomeScreen>
             _waypointMode == 'driving'
                 ? Icons.directions_car_filled_outlined
                 : Icons.directions_walk,
-            size: 16,
+            size: 20,
             color: _kWaypointColor,
           ),
           const SizedBox(width: 8),
@@ -2623,20 +2554,20 @@ class _HomeScreenState extends State<HomeScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  r == null ? 'TRAZANDO RUTA…' : [
-                    if (eta.isNotEmpty) eta.toUpperCase(),
-                    if (dist.isNotEmpty) dist.toUpperCase(),
+                  r == null ? 'Trazando ruta…' : [
+                    if (eta.isNotEmpty) eta,
+                    if (dist.isNotEmpty) dist,
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.archivo(
-                      size: 11, weight: FontWeight.w800, color: _kWaypointColor),
+                      size: 14, weight: FontWeight.w800, color: _kWaypointColor),
                 ),
                 Text(
                   court.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.grotesk(size: 9, color: AppColors.white(0.55)),
+                  style: AppText.grotesk(size: 13, color: AppColors.white(0.7)),
                 ),
               ],
             ),
@@ -2645,8 +2576,8 @@ class _HomeScreenState extends State<HomeScreen>
           PressableWidget(
             onTap: _clearWaypoint,
             child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Icon(Icons.close, size: 16, color: AppColors.white(0.6)),
+              padding: const EdgeInsets.all(8),
+              child: Icon(Icons.close, size: 20, color: AppColors.white(0.8)),
             ),
           ),
         ],
@@ -2660,8 +2591,7 @@ class _HomeScreenState extends State<HomeScreen>
         // Carrusel: se arrastra con el dedo y hace snap. clipBehavior.none deja
         // ver la sombra del card (queda fuera del alto fijo del PageView).
         SizedBox(
-          // 168: base + las líneas "Conquistada por" y "Rey" de la card.
-          height: 168,
+          height: _cardHeight,
           child: PageView.builder(
             controller: _pageCtrl,
             onPageChanged: _onPageChanged,
@@ -2685,23 +2615,19 @@ class _HomeScreenState extends State<HomeScreen>
             },
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _filtered.length; i++) ...[
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: i == _index ? 18 : 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: i == _index ? AppColors.accent : AppColors.white(0.25),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              if (i < _filtered.length - 1) const SizedBox(width: 5),
-            ],
-          ],
+        const SizedBox(height: 8),
+        // En números: los puntitos se iban de la pantalla con muchas canchas.
+        _glassContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          radius: AppShape.rChip,
+          child: Text(
+            '${_index + 1} de ${_filtered.length}',
+            style: AppText.grotesk(
+              size: 13,
+              weight: FontWeight.w600,
+              color: AppColors.white(0.85),
+            ),
+          ),
         ),
       ],
     );
@@ -2714,10 +2640,8 @@ class _HomeScreenState extends State<HomeScreen>
     double radius = AppShape.rCard,
     EdgeInsetsGeometry? padding,
   }) {
-    // Neobrutalismo: overlay SÓLIDO sobre el mapa con borde franco y sombra
-    // dura desplazada (nada de blur ni glow, que además tiraban los FPS).
-    // Overlay plano sobre el mapa (lenguaje editorial): fill sólido oscuro,
-    // sin borde ni sombra dura; el contraste con el mapa ya lo da el fill.
+    // Fill sólido (nada de blur: tiraba los FPS) y un filo tenue, que es lo que
+    // lo despega del mapa, también oscuro.
     return Container(
       width: width,
       height: height,
@@ -2726,6 +2650,7 @@ class _HomeScreenState extends State<HomeScreen>
       decoration: BoxDecoration(
         color: AppColors.glass,
         borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: AppColors.line),
       ),
       child: child,
     );
@@ -2753,370 +2678,220 @@ class _CourtSwipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Handle + clan vigentes del proponente (en vivo desde Perfiles).
-    final session = context.watch<Session>();
-    final proposer = context.watch<ProfilesProvider>().resolveProposer(
-      court,
-      sessionProfile: session.profile,
-      sessionEmail: session.email,
-    );
-    // Tarjeta plana sobre el mapa (lenguaje editorial): fill sólido sin borde
-    // ni sombra dura; la foto y la tipografía llevan el protagonismo. Un tap en
-    // la tarjeta entra al detalle (como "Ver detalle"); los botones internos
-    // (pickup, waypoint) ganan el tap por ser hijos más específicos, y el drag
-    // horizontal sigue yendo al PageView del carrusel.
+    // Un tap en la tarjeta entra al detalle (como "Ver detalle"); los botones
+    // internos ganan el tap por ser hijos más específicos, y el drag horizontal
+    // sigue yendo al PageView del carrusel.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onSelect,
       child: Container(
-      padding: const EdgeInsets.all(14),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.glass,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-        // Sombra difusa: sin ella el corte contra el mapa queda a filo y la
-        // tarjeta parece pegada al fondo en vez de flotar sobre él.
-        boxShadow: AppFx.ambientShadow(),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 96,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CourtImage(
-                  url: court.img,
-                  // Radio fijo chico: rBtn ahora es pill (100) y deformaría la
-                  // miniatura.
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                // Distancia a la cancha: chip de legibilidad plano sobre la
-                // foto (fondo oscuro, sin borde). Se oculta si no hay dato.
-                if (distLabel.isNotEmpty)
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.black(0.55),
-                      borderRadius: BorderRadius.circular(AppShape.rChip),
-                    ),
-                    child: Text(
-                      distLabel.toUpperCase(),
-                      style: AppText.grotesk(
-                        size: 9,
-                        weight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 0.06,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    StatusDot(status: court.status),
-                    // El rating viene con el catálogo (GET /courts): sin una
-                    // llamada por tarjeta del carrusel.
-                    RatingBadge(
-                      value: court.reviews > 0 ? court.rating : null,
-                      size: 11,
-                    ),
-                  ],
-                ),
-                Text(
-                  court.name,
-                  style: AppText.archivo(size: 18, weight: FontWeight.w800),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  dotJoin(
-                      [court.area, court.type, '${court.hoops} aros']),
-                  style: AppText.grotesk(
-                    size: 11,
-                    color: AppColors.white(0.55),
-                  ),
-                ),
-                // Clan que conquistó la cancha (más puntos históricos acá).
-                // Solo aparece si hay dueño; el dato viene cacheado por cancha.
-                FutureBuilder<String?>(
-                  future: CourtOwnerCache.ownerFor(court.id),
-                  builder: (context, snap) {
-                    if (snap.connectionState != ConnectionState.done) {
-                      return Row(
-                        children: [
-                          Icon(Icons.emoji_events, size: 11, color: AppColors.white(0.2)),
-                          const SizedBox(width: 4),
-                          Container(
-                            width: 80,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: AppColors.white(0.08),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                    final clan = snap.data;
-                    if (clan == null || clan.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.emoji_events,
-                          size: 11,
-                          color: AppColors.accent,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Conquistada por: ',
-                          style: AppText.grotesk(
-                            size: 10,
-                            color: AppColors.white(0.55),
-                          ),
-                        ),
-                        Flexible(
-                          child: Text(
-                            '[$clan]',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.grotesk(
-                              size: 10,
-                              weight: FontWeight.w800,
-                              color: AppColors.accent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                // Rey de la cancha (jugador con más puntos esta temporada).
-                // Solo aparece si hay rey; cacheado por cancha.
-                FutureBuilder<String?>(
-                  future: CourtOwnerCache.kingFor(court.id),
-                  builder: (context, snap) {
-                    if (snap.connectionState != ConnectionState.done) {
-                      return Row(
-                        children: [
-                          Icon(Icons.workspace_premium, size: 11, color: AppColors.white(0.2)),
-                          const SizedBox(width: 4),
-                          Container(
-                            width: 60,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: AppColors.white(0.08),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                    final king = snap.data;
-                    if (king == null || king.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.workspace_premium,
-                          size: 11,
-                          color: AppColors.accent,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Rey: ',
-                          style: AppText.grotesk(
-                            size: 10,
-                            color: AppColors.white(0.55),
-                          ),
-                        ),
-                        Flexible(
-                          child: Text(
-                            king,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.grotesk(
-                              size: 10,
-                              weight: FontWeight.w800,
-                              color: AppColors.accent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                // Crédito de autoría: "Compartida por: [usuario]" o, si la
-                // cancha es del sistema o la cargó un admin, el logo de 1of1.
-                Row(
-                  children: [
-                    Icon(
-                      Icons.add_location_alt_outlined,
-                      size: 11,
-                      color: AppColors.accent,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Compartida por: ',
-                      style: AppText.grotesk(
-                        size: 10,
-                        color: AppColors.white(0.55),
-                      ),
-                    ),
-                    if (court.isOfficial)
-                      const AppLogo(height: 12)
-                    else ...[
-                      if (proposer.clan.isNotEmpty) ...[
-                        Text(
-                          '[${proposer.clan}]',
-                          style: AppText.grotesk(
-                            size: 10,
-                            weight: FontWeight.w800,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                      ],
-                      Flexible(
-                        child: Text(
-                          proposer.handle.isNotEmpty ? proposer.handle : 'Alguien',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.grotesk(
-                            size: 10,
-                            weight: FontWeight.w700,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                // Acciones: dos botones parejos, radio fijo (rBtn es pill y los
-                // deformaba). El carrusel se navega deslizando (hay puntitos).
-                Row(
-                  children: [
-                    Expanded(
-                      child: _cardBtn(
-                        label: 'VER DETALLE',
-                        filled: true,
-                        onTap: onSelect,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _cardBtn(
-                        label: 'PICKUP',
-                        icon: Icons.add,
-                        filled: false,
-                        onTap: () {
-                          if (!requireOnline(context)) return;
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  PickupCreateScreen(initialCourt: court),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Marca de ruta (waypoint estilo GTA): elegir modo y trazar
-                    // el camino hasta la cancha; re-tap con marca puesta la quita.
-                    PressableWidget(
-                      onTap: onWaypoint,
-                      child: Container(
-                        width: 34,
-                        height: 30,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: isWaypoint
-                              ? waypointColor
-                              : AppColors.white(0.08),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          isWaypoint ? Icons.flag : Icons.flag_outlined,
-                          size: 15,
-                          color: isWaypoint ? AppColors.ink : waypointColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      ),
-    );
-  }
-
-  /// Botón de acción de la card (radio fijo, una sola línea). [filled] = acento
-  /// pleno con texto oscuro; si no, contorno de acento sobre card.
-  Widget _cardBtn({
-    required String label,
-    required bool filled,
-    required VoidCallback onTap,
-    IconData? icon,
-  }) {
-    final fg = filled ? AppColors.ink : AppColors.accent;
-    return PressableWidget(
-      onTap: onTap,
-      child: Container(
-        height: 30,
-        alignment: Alignment.center,
-        // Primario = acento pleno; secundario = fill sutil con texto y borde
-        // de acento.
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: filled ? AppColors.accent : AppColors.white(0.08),
-          borderRadius: BorderRadius.circular(8),
-          // El secundario (PICKUP) con borde de acento: sin borde se perdía
-          // al lado del primario.
-          border: filled
-              ? null
-              : Border.all(color: AppColors.accent, width: 1.2),
+          color: AppColors.glass,
+          borderRadius: BorderRadius.circular(AppShape.rCard),
+          // Sombra difusa: sin ella el corte contra el mapa queda a filo y la
+          // tarjeta parece pegada al fondo en vez de flotar sobre él.
+          boxShadow: AppFx.ambientShadow(),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 13, color: fg),
-              const SizedBox(width: 3),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.archivo(
-                  size: 10.5,
-                  weight: FontWeight.w800,
-                  letterSpacing: 0.02,
-                  color: fg,
+            // La foto va pegada al borde, con el corte en diagonal de la lista
+            // de canchas.
+            SizedBox(
+              width: 108,
+              child: CourtPhoto(
+                tag: 'home:${court.id}',
+                url: court.img,
+                slant: const SlantClipper(
+                    right: 16, leftRadius: AppShape.rCard),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 12, 10, 10),
+                child: Column(
+                  children: [
+                    Expanded(child: _info()),
+                    _actions(context),
+                  ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _info() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          court.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.archivo(
+              size: 16, weight: FontWeight.w800, height: 1.2),
+        ),
+        const SizedBox(height: 3),
+        Row(
+          children: [
+            StatusDot(status: court.status),
+            Flexible(
+              child: Text(
+                '  ·  ${dotJoin([distLabel, court.area])}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.grotesk(
+                    size: 13, color: AppColors.white(0.75)),
+              ),
+            ),
+            // El rating viene con el catálogo (GET /courts): sin una llamada
+            // por tarjeta del carrusel.
+            if (court.reviews > 0) ...[
+              const SizedBox(width: 8),
+              RatingBadge(value: court.rating, size: 12),
+            ],
+          ],
+        ),
+        _leaders(),
+      ],
+    );
+  }
+
+  /// Rey y clan de la temporada, en una línea. Arranca con lo que haya en
+  /// memoria para no parpadear; si nadie la conquistó, no ocupa lugar.
+  Widget _leaders() {
+    String join(String? king, String? clan) => dotJoin([
+          if ((king ?? '').isNotEmpty) 'Rey: $king',
+          if ((clan ?? '').isNotEmpty) '[$clan]',
+        ]);
+    return FutureBuilder<String>(
+      future: () async {
+        final king = await CourtOwnerCache.kingFor(court.id);
+        return join(king, await CourtOwnerCache.ownerFor(court.id));
+      }(),
+      initialData: join(
+        CourtOwnerCache.peekKing(court.id)?['name']?.toString(),
+        CourtOwnerCache.peekOwner(court.id)?['clan']?.toString(),
+      ),
+      builder: (context, snap) {
+        final text = snap.data ?? '';
+        if (text.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.grotesk(
+              size: 13,
+              weight: FontWeight.w700,
+              color: AppColors.accent,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _actions(BuildContext context) {
+    return Row(
+      children: [
+        // Un poco más ancho: es el texto más largo.
+        Expanded(
+          flex: 6,
+          child: _MapButton(
+            label: 'Ver detalle',
+            primary: true,
+            compact: true,
+            onTap: onSelect,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          flex: 5,
+          child: _MapButton(
+            label: 'Pickup',
+            primary: false,
+            compact: true,
+            onTap: () {
+              if (!requireOnline(context)) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PickupCreateScreen(initialCourt: court),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: 6),
+        // Marca de ruta (waypoint estilo GTA): elegir modo y trazar el camino
+        // hasta la cancha; re-tap con marca puesta la quita.
+        Semantics(
+          button: true,
+          label: isWaypoint ? 'Quitar la ruta' : 'Cómo llegar',
+          child: PressableWidget(
+            onTap: onWaypoint,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: isWaypoint ? waypointColor : AppColors.white(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isWaypoint ? Icons.flag : Icons.flag_outlined,
+                size: 21,
+                color: isWaypoint ? AppColors.bg : waypointColor,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Botón de lo que flota sobre el mapa: 44 px en los avisos y 40 en la tarjeta
+/// de la cancha ([compact]), para que tape menos mapa.
+class _MapButton extends StatelessWidget {
+  final String label;
+  final bool primary;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _MapButton({
+    required this.label,
+    required this.primary,
+    this.compact = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableWidget(
+      onTap: onTap,
+      child: Container(
+        height: compact ? 40 : 44,
+        alignment: Alignment.center,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12),
+        decoration: BoxDecoration(
+          color: primary ? AppColors.accent : AppColors.white(0.08),
+          borderRadius: BorderRadius.circular(AppShape.rBtn),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.archivo(
+            size: compact ? 13 : 14,
+            weight: FontWeight.w800,
+            color: primary ? AppColors.onAccent : AppColors.ink,
+          ),
         ),
       ),
     );

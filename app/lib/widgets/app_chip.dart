@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import 'pressable_widget.dart';
 
@@ -23,19 +22,22 @@ class AppChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = color;
     final bg = tint ?? (active ? AppColors.accent : AppColors.paper);
-    final col = (tint != null || active) ? Colors.white : AppColors.ink;
+    final col = tint != null
+        ? Colors.white
+        : active
+            ? AppColors.onAccent
+            : AppColors.ink;
 
     return PressableWidget(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(AppShape.rChip),
-          border: Border.all(color: AppColors.line, width: active ? 1.5 : 1),
-          boxShadow: (active || tint != null)
-              ? AppFx.hardShadow(offset: const Offset(1, 2))
-              : null,
+          // El borde queda del mismo ancho activo o no: si cambia, el chip se
+          // mueve al tocarlo.
+          border: Border.all(color: active ? bg : AppColors.line),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -47,8 +49,8 @@ class AppChip extends StatelessWidget {
             Text(
               label,
               style: AppText.grotesk(
-                size: 12,
-                weight: FontWeight.w600,
+                size: 13,
+                weight: active ? FontWeight.w700 : FontWeight.w600,
                 color: col,
                 letterSpacing: -0.01,
               ),
