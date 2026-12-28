@@ -47,6 +47,8 @@ abstract class Profile with _$Profile {
     @Default('') String clanFont,
     // Marco del avatar (id de cosmetics.kFrames). Vacío = sin marco.
     @Default('') String avatarFrame,
+    /// Forma, dibujo, símbolo y borde de la insignia (ver `BadgeStyle`).
+    @Default('') String badgeStyle,
     // Título equipado (se desbloquea con logros). Visible para los amigos.
     @Default('') String title,
     // Nivel del jugador (según puntos). Se guarda para que lo vean los amigos.

@@ -158,6 +158,7 @@ export class ProfilesService {
       clanTextColor: 'clanTextColor',
       clanFont: 'clanFont',
       avatarFrame: 'avatarFrame',
+      badgeStyle: 'badgeStyle',
       title: 'title',
       level: 'level',
       unlockedBadges: 'unlockedBadges',

@@ -140,6 +140,8 @@ Postgres (Supabase) ◀─Prisma─▶ backend/ (NestJS, JWT) ◀─HTTP─▶ A
 | `pressable_widget.dart` | Scale-down al presionar. Envolvé con esto, no con `GestureDetector` pelado. |
 | `section_title.dart` | Título de sección, con acción opcional a la derecha. |
 | `pill_bar.dart` | `PillBar`: fila deslizable de píldoras para elegir una opción; `Pill`, una suelta. |
+| `clan_badge.dart` | `PlayerBadge`: insignia, foto o inicial de un jugador. **Única** forma de dibujarla (perfil, amigos, pickups, Jugando ahora). |
+| `clan_badge_editor.dart` | Editor de la insignia, a pantalla completa. |
 | `friend_qr_sheet.dart` | Hoja con el QR para que otro te agregue. |
 | `court_lines.dart` | Líneas de cancha a escala y corte en diagonal (ver §5.1). |
 | `court_credit.dart` | "Compartida por…": quién sumó la cancha. |
@@ -378,6 +380,18 @@ ella cualquiera podría meterse en la lista de otro y ver dónde juega.
   manda a la tienda en vez de abrirla.
 - `MainShell` consume `pendingFriendInvite` cuando terminó el primer ingreso y
   siempre pide confirmación.
+
+### Insignia de clan
+
+Forma, dibujo del fondo, símbolo y borde de letras viajan juntos en
+`Profile.badgeStyle` (`clave=valor;…`, ver `data/badge_style.dart`). Una opción
+nueva se suma a su lista ahí y se dibuja en `clan_badge.dart`, sin tocar la base.
+Los `id` no se renombran: están guardados en los perfiles. El backend solo
+acepta letras, números, `=` y `;`, hasta 200 caracteres.
+
+Lo bloqueado por nivel **se puede probar** en el editor pero no equipar
+(decisión de producto); lo que ya estaba equipado no se le saca a nadie. Toda
+insignia tiene que leerse a 38 px, que es como se ve en los pickups.
 
 ### Notificaciones a OTROS usuarios: no hay push
 

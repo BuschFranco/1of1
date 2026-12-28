@@ -477,6 +477,7 @@ class Session extends ChangeNotifier {
     required String textColor,
     required String font,
     String? frame,
+    String? style,
   }) async {
     final prof = _profile;
     final email = _email;
@@ -486,7 +487,7 @@ class Session extends ChangeNotifier {
     if (c.length > 4) return 'La insignia no puede superar los 4 caracteres.';
 
     // Se guarda localmente y se sube en el próximo batch.
-    _markDirty(['clan', 'avatarColor', 'clanTextColor', 'clanFont', 'avatarFrame']);
+    _markDirty(['clan', 'avatarColor', 'clanTextColor', 'clanFont', 'avatarFrame', 'badgeStyle']);
     AnalyticsService.event('profile_edit', {'field': 'badge'});
     await _persist(
       email,
@@ -496,6 +497,7 @@ class Session extends ChangeNotifier {
         clanTextColor: textColor,
         clanFont: font,
         avatarFrame: frame ?? prof.avatarFrame,
+        badgeStyle: style ?? prof.badgeStyle,
       ),
     );
     return null;

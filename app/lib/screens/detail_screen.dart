@@ -26,7 +26,7 @@ import '../widgets/court_credit.dart';
 import '../widgets/court_lines.dart';
 import '../widgets/court_photo_flight.dart';
 import '../widgets/form_style.dart';
-import '../widgets/player_avatar.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/pop_button.dart';
 import '../widgets/busy_overlay.dart';
 import '../widgets/offline_pill.dart';
@@ -354,7 +354,7 @@ class DetailScreen extends StatelessWidget {
                       for (var i = 0; i < shown.length; i++)
                         Positioned(
                           left: i * overlap,
-                          child: PlayerAvatar(
+                          child: PlayerBadge(
                             profile: shown[i].profile,
                             size: avatarSize,
                           ),

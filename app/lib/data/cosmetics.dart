@@ -136,6 +136,10 @@ AvatarFrame frameById(String id) {
   return kFrames.first;
 }
 
+/// En los tests no hay red para bajar las tipografías.
+@visibleForTesting
+bool debugSkipClanFonts = false;
+
 /// Estilo tipográfico de la insignia de clan (fuente de Google Fonts). Familia
 /// vacía o inválida => Archivo.
 TextStyle clanFontStyle(
@@ -144,6 +148,9 @@ TextStyle clanFontStyle(
   Color color = Colors.white,
   FontWeight weight = FontWeight.w900,
 }) {
+  if (debugSkipClanFonts) {
+    return TextStyle(fontSize: size, fontWeight: weight, color: color);
+  }
   final fam = family.trim().isEmpty ? 'Archivo' : family.trim();
   try {
     return GoogleFonts.getFont(fam, fontSize: size, fontWeight: weight, color: color);
@@ -172,30 +179,6 @@ Color clanTextColor(String hex) {
   return Color(0xFF000000 | v);
 }
 
-/// Envuelve el avatar [child] con el marco equipado: un anillo con degradado y
-/// un resplandor exterior. Si el marco es 'none' devuelve el avatar tal cual.
-Widget framedAvatar(AvatarFrame frame, double radius, Widget child) {
-  if (frame.isNone) return child;
-  return Padding(
-    padding: const EdgeInsets.all(4),
-    child: Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius + 5),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: frame.ring,
-        ),
-        boxShadow: [
-          BoxShadow(color: frame.glow.withAlpha(140), blurRadius: 16, spreadRadius: 0),
-        ],
-      ),
-      child: child,
-    ),
-  );
-}
-
 /// Color cosmético: hex de 6 dígitos (sin '#') + nivel de desbloqueo.
 class CosmeticColor {
   final String hex;
@@ -217,6 +200,11 @@ const List<CosmeticColor> kBgColors = [
   CosmeticColor('EAB308'), // amarillo
   CosmeticColor('6366F1'), // índigo
   CosmeticColor('F97316'), // naranja claro
+  CosmeticColor('FFFFFF'), // blanco
+  CosmeticColor('111827'), // negro
+  CosmeticColor('1E3A8A'), // azul marino
+  CosmeticColor('7F1D1D'), // bordó
+  CosmeticColor('14532D'), // verde inglés
   // Desbloqueables.
   CosmeticColor('06B6D4', 4),
   CosmeticColor('8B5CF6', 6),

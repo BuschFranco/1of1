@@ -131,6 +131,7 @@ export interface Profile {
   clanTextColor: string;
   clanFont: string;
   avatarFrame: string;
+  badgeStyle: string;
   title: string;
   level: string;
   unlockedBadges: string[];
@@ -172,6 +173,7 @@ export function profileWire(p: DbProfile): Profile {
     clanTextColor: p.clanTextColor,
     clanFont: p.clanFont,
     avatarFrame: p.avatarFrame,
+    badgeStyle: p.badgeStyle,
     title: p.title,
     level: p.level,
     unlockedBadges: p.unlockedBadges,
@@ -230,6 +232,8 @@ export function profilePatchToData(pr: Record<string, any>): Record<string, any>
   str('clanTextColor');
   str('clanFont');
   str('avatarFrame');
+  // `clave=valor;…` que arma la app: se acota porque lo ven todos.
+  if (/^[A-Za-z0-9=;]{0,200}$/.test(pr.badgeStyle ?? '-')) str('badgeStyle');
   str('title');
   str('level');
   if (Array.isArray(pr.unlockedBadges)) {

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements.dart';
-import '../data/cosmetics.dart';
 import '../data/courts.dart';
 import '../data/legal_content.dart' show kSupportEmail;
 import '../data/models.dart';
@@ -18,6 +17,7 @@ import '../services/profiles_provider.dart';
 import '../services/report_service.dart';
 import '../services/session.dart';
 import '../theme/app_theme.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/form_style.dart';
 import '../widgets/pickup_schedule_picker.dart';
 import '../widgets/busy_overlay.dart';
@@ -788,8 +788,12 @@ class _PickupChatScreenState extends State<PickupChatScreen>
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // Izquierda: insignia de clan (o inicial).
-          _clanInsignia(profile, name.isNotEmpty ? name[0].toUpperCase() : '?',
-              grey: !accepted),
+          PlayerBadge(
+            profile: profile,
+            initial: name.isNotEmpty ? name[0].toUpperCase() : '?',
+            size: 38,
+            grey: !accepted,
+          ),
           const SizedBox(width: 10),
           // Centro: nombre + nivel inline + título (abajo).
           Expanded(
@@ -853,37 +857,6 @@ class _PickupChatScreenState extends State<PickupChatScreen>
         ],
       ),
     );
-  }
-
-  /// Insignia de clan del miembro (mismo look que en el perfil): fondo con su
-  /// color, letras del clan y marco equipado. Fallback: la inicial.
-  Widget _clanInsignia(Profile? p, String fallbackInitial, {bool grey = false}) {
-    final hasClan = (p?.clan ?? '').trim().isNotEmpty;
-    final color = grey ? AppColors.white(0.1) : clanColor(p?.avatarColor ?? '');
-    final textColor = grey ? AppColors.white(0.2) : clanTextColor(p?.clanTextColor ?? '');
-    final label = hasClan ? p!.clan.trim().toUpperCase() : fallbackInitial;
-    final inner = Container(
-      width: 38,
-      height: 38,
-      alignment: Alignment.center,
-      // Plana, sin sombra dura (la cosmética vive en el color y el marco).
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppShape.rBtn),
-        border: Border.all(
-            color: grey ? AppColors.white(0.1) : AppColors.line, width: 1),
-        color: color,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label,
-              style: clanFontStyle(p?.clanFont ?? '',
-                  size: hasClan ? 14 : 17, color: textColor)),
-        ),
-      ),
-    );
-    return framedAvatar(frameById(p?.avatarFrame ?? ''), AppShape.rBtn, inner);
   }
 
   void _memberActions(Pickup pickup, String email, String team) {

@@ -29,6 +29,7 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
   clanTextColor: json['clanTextColor'] as String? ?? '',
   clanFont: json['clanFont'] as String? ?? '',
   avatarFrame: json['avatarFrame'] as String? ?? '',
+  badgeStyle: json['badgeStyle'] as String? ?? '',
   title: json['title'] as String? ?? '',
   level: json['level'] as String? ?? '',
   unlockedBadges:
@@ -73,6 +74,7 @@ Map<String, dynamic> _$ProfileToJson(_Profile instance) => <String, dynamic>{
   'clanTextColor': instance.clanTextColor,
   'clanFont': instance.clanFont,
   'avatarFrame': instance.avatarFrame,
+  'badgeStyle': instance.badgeStyle,
   'title': instance.title,
   'level': instance.level,
   'unlockedBadges': instance.unlockedBadges,

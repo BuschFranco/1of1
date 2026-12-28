@@ -54,6 +54,7 @@ model Profile {
   clanTextColor   String    @default("") @map("clan_text_color")
   clanFont        String    @default("") @map("clan_font")
   avatarFrame     String    @default("") @map("avatar_frame")
+  badgeStyle      String    @default("") @map("badge_style") // forma, dibujo y símbolo de la insignia
   title           String    @default("") @map("equipped_title")
   level           String    @default("")
   unlockedBadges  String[]  @default([]) @map("unlocked_badges")

@@ -88,7 +88,7 @@ class ProfilesProvider extends ChangeNotifier {
       // `shareCourt` y `points` faltaban: sin ellos "Jugando ahora" nunca
       // mostraba a otros jugadores y el ranking Total de amigos daba 0.
       final rows = await _api.profiles(
-        fields: 'userEmail,handle,clan,name,avatarColor,clanTextColor,clanFont,avatarFrame,playing,playingCourtId,playingSince,shareCourt,points,lastPlayedAt,lastPlayedCourtId,showLastPlayed,title',
+        fields: 'userEmail,handle,clan,name,avatarColor,clanTextColor,clanFont,avatarFrame,badgeStyle,playing,playingCourtId,playingSince,shareCourt,points,lastPlayedAt,lastPlayedCourtId,showLastPlayed,title',
       );
       final map = <String, Profile>{};
       for (final row in rows) {
