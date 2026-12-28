@@ -32,6 +32,8 @@ const PLAY_URL = `https://play.google.com/store/apps/details?id=${APP_PACKAGE}`;
 const APP_CERTS = [
   // Clave de subida: los APK compilados acá.
   '32:D4:C4:AB:04:79:73:A3:98:CE:FE:C7:5F:DE:84:1F:95:13:E6:8D:9E:AA:9D:91:98:49:B9:60:F7:FE:5F:78',
+  // Play App Signing: la app bajada de Play Store (`play.py certs`).
+  'F2:52:D3:CC:07:C0:3C:23:60:0B:34:71:A1:5F:8D:E3:AD:9F:9B:AD:4B:E1:CC:05:7F:D4:CE:0E:A8:A5:DD:6C',
 ];
 
 const INVITE_MINUTES = 10;
