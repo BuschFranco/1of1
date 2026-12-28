@@ -1,4 +1,5 @@
 ---
+import CourtLines from '../CourtLines.astro';
 import { useTranslations } from '../../i18n';
 import type { Lang } from '../../lib/urls';
 
@@ -9,13 +10,12 @@ const { lang } = Astro.props;
 const t = useTranslations(lang);
 ---
 
-<section id="descargar" class="cta">
-  <div class="cta-glow" aria-hidden="true"></div>
+<section id="descargar" class="cta slab slab--last">
+  <CourtLines class="cta-court" />
   <div class="cta-inner container">
     <h2 class="cta-title">{t.cta.title}</h2>
     <p class="cta-sub">{t.cta.subtitle}</p>
-    <p class="cta-free">{t.cta.freeNote}</p>
-    <p class="cta-free">{t.cta.androidNote}</p>
+    <p class="cta-free">{t.cta.androidNote} {t.cta.freeNote}</p>
     <div class="cta-stores">
       <!-- La app está EN REVISIÓN en Google Play: el botón es un placeholder (span,
            no link) y la etiqueta lo aclara. Al aprobarse, pasar a <a href> con la
@@ -40,29 +40,30 @@ const t = useTranslations(lang);
 
 <style>
   .cta {
-    padding-block: var(--section-y-lg);
-    background: var(--accent);
-    position: relative;
-    overflow: hidden;
+    padding-block: calc(var(--slant) + 56px) 96px;
   }
 
-  .cta-glow {
-    position: absolute;
-    inset: 0;
-    opacity: 0.1;
-    background: radial-gradient(circle at center, rgba(255, 255, 255, 1), transparent);
+  .cta :global(.cta-court) {
+    /* Tan grande que la zona enmarca el texto en vez de cruzarlo. */
+    width: max(1500px, 130vw);
+    left: 50%;
+    top: 0;
+    translate: -50% 0;
+    color: #df570f;
   }
 
   .cta-inner {
-    text-align: center;
     position: relative;
-    z-index: 1;
+    text-align: center;
   }
 
   .cta-title {
     font-family: var(--font-display);
-    font-size: var(--fs-h2);
-    font-style: italic;
+    font-size: clamp(44px, 9.5vw, 128px);
+    line-height: 1.02;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    font-weight: 400;
     text-transform: uppercase;
     color: var(--accent-ink);
     margin-bottom: 16px;
@@ -71,7 +72,7 @@ const t = useTranslations(lang);
   .cta-sub {
     font-family: var(--font-body);
     font-size: var(--fs-lead);
-    color: rgba(89, 30, 0, 0.8);
+    color: var(--accent-ink);
     max-width: 600px;
     margin: 0 auto 12px;
     font-weight: 700;
@@ -79,12 +80,11 @@ const t = useTranslations(lang);
 
   .cta-free {
     font-family: var(--font-body);
-    font-size: var(--fs-label);
-    color: rgba(89, 30, 0, 0.6);
-    max-width: 400px;
+    font-size: var(--fs-body);
+    color: var(--accent-ink);
+    max-width: 600px;
     margin: 0 auto 32px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-weight: 500;
   }
 
   .cta-stores {
@@ -105,11 +105,8 @@ const t = useTranslations(lang);
   .store-soon {
     font-family: var(--font-label);
     font-weight: 800;
-    font-style: italic;
-    font-size: var(--fs-nano);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: rgba(89, 30, 0, 0.75);
+    font-size: var(--fs-label);
+    color: var(--accent-ink);
   }
 
   /* En móvil el botón de tienda va full width (base.css): el slot tiene que

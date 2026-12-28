@@ -11,12 +11,14 @@ stuffing.
 ## Título (máx 30 caracteres) — usar esta
 
 ```
-1of1: Canchas de Básquet
+1of1: Basket Hub
 ```
-24 caracteres. Fórmula "Marca + keyword principal": mete la frase que la gente
-realmente busca ("canchas de básquet") en el campo con más peso de indexación.
+16 caracteres. Nombre elegido por el dueño del producto (28/12/2026): marca +
+qué es. La frase de búsqueda "canchas de básquet" queda en la descripción corta
+y en la larga.
 
 **Alternativas** (por si preferís otro ángulo):
+- `1of1: Canchas de Básquet` (24 car.) — la anterior, más keyword.
 - `1of1 - Básquet y Canchas` (24 car.)
 - `1of1: Básquet Callejero` (23 car.) — más identidad de marca, menos keyword literal.
 

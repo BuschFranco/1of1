@@ -10,165 +10,137 @@ const t = useTranslations(lang);
 ---
 
 <section class="hero">
-  <div class="hero-bg" style={`background-image:url(${asset('hero-bg.png')});`}></div>
+  <div class="hero-bg" style={`background-image:url(${asset('foto-calle.webp')});`}></div>
   <div class="hero-scrim"></div>
 
   <div class="hero-inner container">
     <div class="hero-copy">
-      <span class="badge hero-badge">{t.hero.badge}</span>
       <h1 class="hero-title">
-        <span class="hero-line reveal reveal-left">{t.hero.title1}</span>
-        <span class="hero-line hero-line--accent reveal reveal-right">{t.hero.title2}</span>
+        <span class="hero-line">{t.hero.title1}</span>
+        <span class="hero-line hero-line--accent">{t.hero.title2}</span>
       </h1>
       <p class="hero-sub">{t.hero.subtitle}</p>
       <div class="hero-actions">
         <a href="#descargar" class="btn btn--lg btn--solid"><span>{t.hero.cta1}</span></a>
         <a href="#features" class="btn btn--lg btn--ghost-white"><span>{t.hero.cta2}</span></a>
       </div>
-      <p class="hero-free">
-        {t.hero.freeNote} <span>{t.hero.freeAccent}</span>
-      </p>
+      <p class="hero-free">{t.hero.freeNote}</p>
     </div>
-  </div>
-
-  <div class="hero-marquee" aria-hidden="true">
-    <h2 class="reveal reveal-left">CHAMPIONS ONLY CHAMPIONS ONLY CHAMPIONS ONLY</h2>
   </div>
 </section>
 
 <style>
   .hero {
     position: relative;
-    min-height: 90vh;
-    min-height: 90dvh;
+    min-height: min(100vh, 900px);
+    min-height: min(100dvh, 900px);
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     overflow: hidden;
-    padding-top: var(--nav-h);
+    padding-block: calc(var(--nav-h) + 32px) calc(var(--slant) + 40px);
   }
 
   .hero-bg {
     position: absolute;
-    inset: 0;
-    background-size: auto 100%;
-    background-position: right center;
-    background-repeat: no-repeat;
+    /* Corrida hacia afuera para que el titular no le tape la cara. */
+    inset: 0 -11% 0 auto;
+    width: 72%;
+    background-size: cover;
+    background-position: center 6%;
   }
 
   .hero-scrim {
     position: absolute;
     inset: 0;
-    background: linear-gradient(to right, var(--bg) 35%, rgba(13, 20, 30, 0.3) 70%, transparent);
+    background:
+      linear-gradient(to top, var(--bg), transparent 45%),
+      linear-gradient(to right, var(--bg) 39%, rgba(13, 20, 30, 0.3) 60%, transparent 78%);
   }
 
   .hero-inner {
     position: relative;
-    z-index: 10;
-  }
-
-  .hero-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-    max-width: 620px;
-  }
-
-  .hero-badge {
-    margin-bottom: 16px;
   }
 
   .hero-title {
     font-family: var(--font-display);
+    font-weight: 400;
     font-size: var(--fs-hero);
-    line-height: 0.9;
-    font-style: italic;
+    line-height: 0.98;
     text-transform: uppercase;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
     color: var(--ink-strong);
   }
 
   .hero-line {
     display: block;
-    transition-delay: 0.7s;
+    width: fit-content;
   }
 
   .hero-line--accent {
     color: var(--accent);
-    text-shadow: 0 0 20px rgba(255, 107, 26, 0.4);
-    transition-delay: 0.9s;
   }
 
   .hero-sub {
-    font-family: var(--font-body);
-    font-size: var(--fs-lead);
-    color: var(--ink-variant);
-    max-width: 500px;
-    margin-top: 16px;
+    font-size: clamp(17px, 2vw, 21px);
+    line-height: 1.45;
+    color: var(--ink-strong);
+    max-width: 44ch;
+    margin-top: 24px;
   }
 
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 16px;
-    margin-top: 32px;
+    margin-top: 28px;
   }
 
   .hero-free {
-    font-family: var(--font-body);
-    font-size: var(--fs-label);
-    color: rgba(226, 191, 178, 0.5);
-    margin-top: 8px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-size: var(--fs-body);
+    color: var(--ink);
+    margin-top: 18px;
   }
 
-  .hero-free span {
-    color: var(--accent);
+  /* Entrada: el titular se descubre como pintado de izquierda a derecha y la
+   * foto se asienta. Una sola vez, y sin JS el texto ya está visible. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-line {
+      animation: paint 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .hero-line--accent {
+      animation-delay: 0.18s;
+    }
+    .hero-bg {
+      animation: settle 1.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
   }
 
-  /* Texto decorativo gigante que sangra por los costados a propósito. */
-  .hero-marquee {
-    position: absolute;
-    bottom: -40px;
-    left: 0;
-    width: 100%;
-    overflow: hidden;
-    pointer-events: none;
-    opacity: 0.08;
+  @keyframes paint {
+    from {
+      clip-path: polygon(0 0, 0 0, -12% 100%, -12% 100%);
+    }
+    to {
+      clip-path: polygon(0 0, 112% 0, 100% 100%, -12% 100%);
+    }
   }
 
-  .hero-marquee h2 {
-    font-family: var(--font-display);
-    font-size: var(--fs-marquee);
-    font-style: italic;
-    text-transform: uppercase;
-    color: var(--ink-strong);
-    white-space: nowrap;
-    text-shadow: 0 0 40px rgba(0, 0, 0, 0.7), 0 0 80px rgba(0, 0, 0, 0.4);
-    transition-delay: 1s;
-    transition-duration: 1s;
+  @keyframes settle {
+    from {
+      transform: scale(1.07);
+    }
   }
 
   @media (max-width: 720px) {
-    /* De costado la foto queda anclada a la derecha y se sale de pantalla;
-     * en angosto conviene encuadrarla y oscurecerla de arriba hacia abajo. */
     .hero-bg {
-      background-size: cover;
-      background-position: center;
+      inset: var(--nav-h) 0 auto 0;
+      width: 100%;
+      height: 115vw;
+      max-height: 68%;
+      background-position: 48% 20%;
     }
 
     .hero-scrim {
-      background: linear-gradient(to bottom, rgba(13, 20, 30, 0.45) 0%, rgba(13, 20, 30, 0.6) 60%, var(--bg) 100%);
-    }
-
-    .hero {
-      padding-top: calc(var(--nav-h) + 24px);
-      padding-bottom: 48px;
-    }
-
-    .hero-marquee {
-      bottom: -12px;
+      background: linear-gradient(to bottom, transparent 25%, var(--bg) 58%);
     }
 
     .hero-actions .btn {

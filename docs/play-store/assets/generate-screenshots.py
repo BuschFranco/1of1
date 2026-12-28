@@ -1,23 +1,26 @@
 """Arma las capturas de la ficha de Play (1080x1920) desde screenshots/raw.
 
-Uso: python generate-screenshots.py   (necesita Pillow)
-Recorta la barra de estado, la de navegación y el borde del celu; el fondo y
+Uso: python generate-screenshots.py [carpeta_destino]   (necesita Pillow)
+Mismo lenguaje que la web: líneas de cancha de fondo, sin halos y sin
+mayúsculas. Recorta la barra de estado, la de navegación y el borde del celu; el fondo y
 las tipografías son los de la app.
 """
+import sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 AQUI = Path(__file__).resolve().parent
 FUENTES = AQUI.parents[2] / "app" / "assets" / "fonts"
+DESTINO = Path(sys.argv[1]) if len(sys.argv) > 1 else AQUI / "screenshots"
 W, H = 1080, 1920
 FONDO, ACENTO = (13, 20, 30), (255, 107, 26)
 
 # archivo, titular en tinta, titular en acento, subtítulo
 CAPTURAS = [
-    ("01-mapa", "ENCONTRÁ", "TU CANCHA", "Canchas de básquet cerca tuyo, en el mapa"),
-    ("02-cancha", "CADA CANCHA", "TIENE SU REY", "Descubrí quién la domina esta temporada"),
-    ("03-lista", "ELEGÍ", "DÓNDE JUGAR", "Fotos, superficie, horarios e iluminación"),
-    ("04-pickup", "ARMÁ", "TU PARTIDO", "Formato, puntos y equipos en segundos"),
+    ("01-mapa", "Encontrá", "tu cancha", "Canchas de básquet cerca tuyo, en el mapa"),
+    ("02-cancha", "Cada cancha", "tiene su rey", "Descubrí quién la domina esta temporada"),
+    ("03-lista", "Elegí", "dónde jugar", "Fotos, superficie, horarios e iluminación"),
+    ("04-pickup", "Armá", "tu partido", "Formato, puntos y equipos en segundos"),
 ]
 
 
@@ -34,10 +37,12 @@ def fuente(patron, tam, peso=None):
 
 def armar(nombre, tinta, acento, sub):
     lienzo = Image.new("RGB", (W, H), FONDO)
-    halo = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(halo).ellipse((-200, -350, W + 200, 650), fill=60)
-    lienzo.paste(ACENTO, mask=halo.filter(ImageFilter.GaussianBlur(160)))
     d = ImageDraw.Draw(lienzo)
+    # Media cancha vista desde arriba: llave, tiro libre y triple.
+    linea = (34, 44, 58)
+    d.rectangle((W / 2 - 190, -10, W / 2 + 190, 300), outline=linea, width=5)
+    d.ellipse((W / 2 - 190, 110, W / 2 + 190, 490), outline=linea, width=5)
+    d.ellipse((W / 2 - 620, -760, W / 2 + 620, 480), outline=linea, width=5)
 
     tit = fuente("Anton*.ttf", 92)
     ancho = d.textlength(tinta + " ", tit) + d.textlength(acento, tit)
@@ -58,7 +63,7 @@ def armar(nombre, tinta, acento, sub):
     ImageDraw.Draw(mascara).rounded_rectangle((0, 0, w - 1, cruda.height), 48, fill=255)
     lienzo.paste(cruda, (x, y), mascara)
     d.rounded_rectangle((x, y, x + w, y + cruda.height), 48, outline=(70, 80, 98), width=4)
-    lienzo.save(AQUI / "screenshots" / f"{nombre}.png", optimize=True)
+    lienzo.save(DESTINO / f"{nombre}.png", optimize=True)
 
 
 for c in CAPTURAS:

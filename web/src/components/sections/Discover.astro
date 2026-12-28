@@ -1,126 +1,100 @@
 ---
+import CourtLines from '../CourtLines.astro';
 import { useTranslations } from '../../i18n';
-import type { Lang } from '../../lib/urls';
+import { type Lang } from '../../lib/urls';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
-const t = useTranslations(lang);
-const d = t.discover;
-const sig = d.signature;
+const d = useTranslations(lang).discover;
 ---
 
-<section id="descubri" class="discover section">
-  <div class="container">
-    <div class="section-head">
-      <h2 class="h2">{d.title}</h2>
-      <span class="eyebrow">{d.eyebrow}</span>
-    </div>
+<section id="descubri" class="discover">
+  <CourtLines class="discover-court" />
+  <div class="container discover-inner">
+    <h2 class="h2 h2--xl">{d.title}</h2>
 
-    <div class="discover-grid">
-      <div class="discover-copy reveal reveal-left">
-        <p class="lead">{d.lead}</p>
-        <p class="body discover-body">{d.body}</p>
-        <p class="discover-note">{d.note}</p>
-      </div>
+    <!-- La firma tal como sale en la card de una cancha en la app: clan entre
+         corchetes, en acento, y el @handle. -->
+    <p class="signature">
+      <span class="signature-label">
+        <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
+        {d.signature.court}. {d.signature.label}
+      </span>
+      <span class="signature-name"><b>{d.signature.clan}</b> {d.signature.handle}</span>
+    </p>
 
-      <!-- Réplica de la card de cancha de la app: el visitante ve exactamente
-           cómo va a quedar su firma una vez aprobada la cancha. -->
-      <div class="discover-mock reveal reveal-right">
-        <div class="card discover-card">
-          <h3 class="h3 discover-court">{sig.court}</h3>
-          <p class="discover-meta">{sig.meta}</p>
-          <div class="discover-sign">
-            <span class="material-symbols-outlined discover-pin">add_location_alt</span>
-            <span class="discover-sign-label">{sig.label}</span>
-            <span class="discover-clan">{sig.clan}</span>
-            <span class="discover-handle">{sig.handle}</span>
-          </div>
-        </div>
-      </div>
+    <div class="discover-copy">
+      <p class="lead">{d.lead} {d.body}</p>
+      <p class="body">{d.note}</p>
     </div>
   </div>
 </section>
 
 <style>
-  /* Alterna con el --bg-lowest de Features y con la foto de Community. */
   .discover {
+    position: relative;
+    overflow: hidden;
     background: var(--bg);
+    padding-block: var(--section-y-lg);
   }
 
-  .discover-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-    align-items: center;
+  .discover :global(.discover-court) {
+    width: 900px;
+    left: -220px;
+    bottom: -420px;
+    rotate: 180deg;
+    color: var(--border);
+    opacity: 0.7;
   }
 
-  .discover-body {
-    margin-top: 16px;
+  .discover-inner {
+    position: relative;
   }
 
-  .discover-note {
-    margin-top: 24px;
-    font-family: var(--font-body);
-    font-size: var(--fs-micro);
-    color: var(--ink-muted);
-    line-height: 1.6;
-    max-width: 46ch;
+  .signature {
+    margin-block: 40px 48px;
+    padding: clamp(20px, 3vw, 36px) clamp(24px, 5vw, 64px);
+    background: var(--bg-card);
+    clip-path: polygon(clamp(12px, 2vw, 28px) 0, 100% 0, calc(100% - clamp(12px, 2vw, 28px)) 100%, 0 100%);
   }
 
-  /* ── Mock de la firma ── */
-  .discover-card {
-    min-width: 0;
-  }
-
-  .discover-meta {
-    margin-top: 4px;
-    font-family: var(--font-body);
-    font-size: var(--fs-micro);
-    color: var(--ink-muted);
-  }
-
-  .discover-sign {
+  .signature-label {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
+    gap: 8px;
+    font-size: var(--fs-lead);
+    color: var(--ink-variant);
   }
 
-  .discover-pin {
-    color: var(--accent);
-    font-size: 18px;
-    margin-right: 2px;
-  }
-
-  .discover-sign-label {
-    font-family: var(--font-body);
-    font-size: var(--fs-micro);
-    color: var(--ink-muted);
-  }
-
-  /* En la app el clan va entre corchetes y en color de acento; el handle ya
-     trae el @ incorporado. */
-  .discover-clan {
-    font-family: var(--font-body);
-    font-weight: 700;
-    font-size: var(--fs-micro);
+  .signature-label .material-symbols-outlined {
     color: var(--accent);
   }
 
-  .discover-handle {
-    font-family: var(--font-body);
-    font-weight: 700;
-    font-size: var(--fs-micro);
+  .signature-name {
+    display: block;
+    font-family: var(--font-label);
+    font-weight: 800;
+    font-size: clamp(28px, 8vw, 104px);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
     color: var(--ink-strong);
   }
 
-  @media (max-width: 1024px) {
-    .discover-grid {
+  .signature-name b {
+    font-weight: inherit;
+    color: var(--accent);
+  }
+
+  .discover-copy {
+    display: grid;
+    grid-template-columns: 7fr 4fr;
+    gap: 24px clamp(32px, 6vw, 80px);
+  }
+
+  @media (max-width: 900px) {
+    .discover-copy {
       grid-template-columns: 1fr;
     }
   }

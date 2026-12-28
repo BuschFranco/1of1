@@ -4,7 +4,7 @@
  * la renderiza; acá está solo lo que se repite en más de un lugar.
  *
  * Todo `:hover` va envuelto en `@media (hover: hover)`: en touch el hover se
- * dispara con el tap y se queda pegado (era el bug de los botones con glow).
+ * dispara con el tap y se queda pegado.
  */
 
 *,
@@ -54,7 +54,17 @@ button {
   background: var(--bg-lowest);
 }
 ::-webkit-scrollbar-thumb {
+  background: var(--border);
+}
+
+::selection {
   background: var(--accent);
+  color: var(--accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink-strong);
+  outline-offset: 3px;
 }
 
 .material-symbols-outlined {
@@ -76,17 +86,9 @@ button {
   scroll-margin-top: var(--nav-h);
 }
 
-/* En touch el scroll suave lo hace el navegador. En punteros finos lo maneja
- * el script de Base.astro, y las dos cosas juntas se pelean. */
-@media (pointer: coarse) {
+@media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
   }
 }
 
@@ -103,71 +105,102 @@ button {
   padding-block: var(--section-y);
 }
 
-/* Encabezado de sección: título grande + eyebrow a la derecha. Con wrap, para
- * que en angosto el eyebrow baje en vez de empujar el título fuera. */
-.section-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 8px 24px;
-  margin-bottom: 32px;
-  border-bottom: 2px solid var(--border);
-  padding-bottom: 16px;
+.section--low {
+  background: var(--bg-lowest);
 }
 
-.eyebrow {
-  font-family: var(--font-label);
-  font-weight: 800;
+/* Bloque naranja con los bordes en diagonal: pisa a sus vecinas y las corta. */
+.slab {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  margin-block: calc(var(--slant) * -1);
+  background: var(--accent);
+  color: var(--accent-ink);
+  clip-path: polygon(0 var(--slant), 100% 0, 100% calc(100% - var(--slant)), 0 100%);
+}
+
+.slab--last {
+  margin-bottom: 0;
+  clip-path: polygon(0 var(--slant), 100% 0, 100% 100%, 0 100%);
+}
+
+.shot img {
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+
+.shot figcaption {
+  margin-top: 12px;
   font-size: var(--fs-label);
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  font-style: italic;
+  color: var(--ink-muted);
+}
+
+/* Lista de puntos separados por una línea, sin tarjetas ni íconos. */
+.rows {
+  margin-top: 12px;
+}
+
+.rows article {
+  padding-block: 24px;
+}
+
+.rows article + article {
+  border-top: 1px solid var(--border);
+}
+
+.rows .body {
+  margin-top: 8px;
 }
 
 /* ── Tipografía ──────────────────────────────────────────────────────────── */
 
-.h2 {
+/* Anton viene en un solo peso y sin itálica: van fijos para que el navegador
+ * no los invente (engordaba y torcía las letras). La app hace lo mismo. */
+.h2,
+.h3 {
   font-family: var(--font-display);
-  font-size: var(--fs-h2);
-  font-style: italic;
+  font-weight: 400;
   text-transform: uppercase;
+  text-wrap: balance;
   color: var(--ink-strong);
+}
+
+.h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.15;
+}
+
+.h2--xl {
+  font-size: var(--fs-h2-xl);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
 }
 
 .h3 {
-  font-family: var(--font-display);
+  font-size: var(--fs-h3-sm);
+  line-height: 1.25;
+}
+
+.h3--lg {
   font-size: var(--fs-h3);
-  font-style: italic;
-  text-transform: uppercase;
-  color: var(--ink-strong);
+  line-height: 1.15;
 }
 
 .lead {
-  font-family: var(--font-body);
   font-size: var(--fs-lead);
-  color: var(--ink-variant);
+  line-height: 1.55;
+  color: var(--ink);
+  max-width: 65ch;
+  text-wrap: pretty;
 }
 
 .body {
-  font-family: var(--font-body);
-  font-size: var(--fs-body);
+  font-size: 17px;
+  line-height: 1.55;
   color: var(--ink-variant);
-}
-
-/* Pastilla naranja inclinada ("RENDIMIENTO ÉLITE", "NUEVO: SISTEMA DE CLANES") */
-.badge {
-  display: inline-block;
-  background: var(--accent);
-  color: var(--accent-ink);
-  padding: 6px 12px;
-  font-family: var(--font-label);
-  font-weight: 800;
-  font-size: var(--fs-micro);
-  font-style: italic;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  transform: skewX(-8deg);
+  max-width: 65ch;
 }
 
 /* ── Botones ─────────────────────────────────────────────────────────────── */
@@ -185,10 +218,9 @@ button {
   font-family: var(--font-label);
   font-weight: 800;
   font-size: var(--fs-label);
-  font-style: italic;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s;
+  transition: background 0.2s, color 0.2s, transform 0.2s;
 }
 
 /* El contenido se contra-inclina para que el texto quede derecho dentro del
@@ -217,26 +249,10 @@ button {
   font-size: var(--fs-lead);
 }
 
-.btn--lg.btn--solid {
-  box-shadow: 0 0 30px rgba(255, 107, 26, 0.3);
-}
-
 .btn--ghost-white {
   background: transparent;
   color: var(--ink-strong);
   border: 2px solid var(--ink-strong);
-}
-
-.btn--white {
-  background: var(--ink-strong);
-  color: var(--bg);
-  padding: 16px 32px;
-}
-
-.btn--ghost-accent {
-  color: var(--accent);
-  border: 2px solid var(--accent);
-  padding: 16px 32px;
 }
 
 .btn--store {
@@ -258,18 +274,13 @@ button {
 @media (hover: hover) {
   .btn--solid:hover {
     background: var(--accent-hover);
-    box-shadow: 0 0 40px rgba(255, 107, 26, 0.7), 0 0 80px rgba(255, 107, 26, 0.4);
-  }
-  .btn--lg.btn--solid:hover {
-    box-shadow: 0 0 50px rgba(255, 107, 26, 0.7), 0 0 100px rgba(255, 107, 26, 0.4);
   }
   .btn--ghost-white:hover {
     background: var(--ink-strong);
     color: var(--bg);
   }
-  .btn--ghost-accent:hover {
-    background: rgba(255, 107, 26, 0.15);
-    box-shadow: 0 0 20px rgba(255, 107, 26, 0.3);
+  .nav-link:hover {
+    color: var(--accent);
   }
 }
 
@@ -281,84 +292,8 @@ button {
   padding: 32px;
 }
 
-/* Variante translúcida, sobre la foto de fondo de Community. */
-.card--glass {
-  background: rgba(26, 32, 42, 0.7);
-}
-
-.card-hover {
-  transition: border-color 0.2s, transform 0.2s;
-}
-
-@media (hover: hover) {
-  .card-hover:hover {
-    border-color: var(--accent);
-    transform: translateY(-4px);
-  }
-  .nav-link:hover {
-    color: var(--accent);
-    transform: skewX(-4deg);
-  }
-}
-
 .nav-link {
-  transition: color 0.2s, transform 0.2s;
-}
-
-/* ── Animación de entrada ────────────────────────────────────────────────── */
-
-.reveal {
-  opacity: 0;
-  transition: opacity 0.7s ease, transform 0.7s ease;
-}
-.reveal.reveal-left {
-  transform: translateX(-60px);
-}
-.reveal.reveal-right {
-  transform: translateX(60px);
-}
-.reveal.in {
-  opacity: 1;
-  transform: none;
-}
-
-/* En angosto el deslizamiento lateral de 60px hacía que el documento midiera
- * más que el viewport hasta que cada elemento entraba en pantalla, y el
- * navegador dejaba panear la página. Verticalmente no desborda. */
-@media (max-width: 720px) {
-  .reveal.reveal-left,
-  .reveal.reveal-right {
-    transform: translateY(24px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-}
-
-/* ── Loader ──────────────────────────────────────────────────────────────── */
-
-.loader {
-  position: fixed;
-  top: 0;
-  left: 0;
-  /* Mismo motivo que en .nav: evita que se pase del viewport de layout. */
-  width: min(100%, 100vw);
-  height: 100%;
-  z-index: 9999;
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 0.8s ease, visibility 0.8s ease;
-}
-
-.loader img {
-  width: clamp(56px, 18vw, 80px);
+  transition: color 0.2s;
 }
 
 /* ── Breakpoints compartidos ─────────────────────────────────────────────── */
@@ -374,10 +309,6 @@ button {
   }
   .btn--lg {
     padding: 16px 28px;
-  }
-  .section-head {
-    align-items: flex-start;
-    flex-direction: column;
   }
   .card {
     padding: 24px;

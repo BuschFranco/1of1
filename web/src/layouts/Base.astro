@@ -1,7 +1,6 @@
 ---
 import '../styles/tokens.css';
 import '../styles/base.css';
-import Logo from '../components/Logo.astro';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import { asset, type Lang } from '../lib/urls';
@@ -66,153 +65,15 @@ const ogImage = origin + asset('og-image.png');
       rel="stylesheet"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=add_location_alt,close,menu&display=block"
       rel="stylesheet"
     />
-    <noscript><style>.loader { display: none; }</style></noscript>
   </head>
   <body>
-    <div id="loader" class="loader">
-      <Logo size={80} />
-    </div>
-
     <Nav lang={lang} variant={variant} current={current} />
 
     <slot />
 
     <Footer lang={lang} variant={variant} />
-
-    <script is:inline>
-      // Entrada de elementos al hacer scroll.
-      (function () {
-        const els = document.querySelectorAll('.reveal');
-        if (!els.length) return;
-        if (!('IntersectionObserver' in window)) {
-          els.forEach(function (el) {
-            el.classList.add('in');
-          });
-          return;
-        }
-        const io = new IntersectionObserver(
-          function (entries) {
-            for (const e of entries) {
-              if (e.isIntersecting) {
-                e.target.classList.add('in');
-                io.unobserve(e.target);
-              }
-            }
-          },
-          { rootMargin: '0px 0px -8% 0px' }
-        );
-        els.forEach(function (el) {
-          io.observe(el);
-        });
-      })();
-
-      // Loader.
-      window.addEventListener('load', function () {
-        const loader = document.getElementById('loader');
-        if (!loader) return;
-        setTimeout(function () {
-          loader.style.opacity = '0';
-          loader.style.visibility = 'hidden';
-        }, 600);
-      });
-
-      // Scroll suave propio. Solo con puntero fino: en touch el `wheel` no
-      // existe y hacer preventDefault rompería el scroll nativo, así que ahí
-      // se usa `scroll-behavior:smooth` de CSS.
-      (function () {
-        if (!window.matchMedia('(pointer: fine)').matches) return;
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-        let currentScroll = window.scrollY;
-        let targetScroll = window.scrollY;
-        const ease = 0.08;
-        let isScrolling = false;
-
-        function step() {
-          const diff = targetScroll - currentScroll;
-          currentScroll += diff * ease;
-          if (Math.abs(diff) > 0.5) {
-            window.scrollTo(0, currentScroll);
-            requestAnimationFrame(step);
-          } else {
-            currentScroll = targetScroll;
-            window.scrollTo(0, targetScroll);
-            isScrolling = false;
-          }
-        }
-
-        function maxScroll() {
-          return Math.max(0, document.body.scrollHeight - window.innerHeight);
-        }
-
-        window.addEventListener(
-          'wheel',
-          function (e) {
-            // Con el drawer abierto el scroll de fondo está bloqueado.
-            if (document.body.style.overflow === 'hidden') return;
-            e.preventDefault();
-            targetScroll = Math.max(0, Math.min(targetScroll + e.deltaY, maxScroll()));
-            if (!isScrolling) {
-              isScrolling = true;
-              requestAnimationFrame(step);
-            }
-          },
-          { passive: false }
-        );
-
-        // El offset sale de la altura real de la barra, que cambia por
-        // breakpoint (antes estaba hardcodeado en 80).
-        function navHeight() {
-          const v = getComputedStyle(document.documentElement).getPropertyValue('--nav-h');
-          return parseInt(v, 10) || 80;
-        }
-
-        document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
-          anchor.addEventListener('click', function (e) {
-            const id = this.getAttribute('href');
-            if (!id || id === '#') return;
-            const target = document.querySelector(id);
-            if (!target) return;
-            e.preventDefault();
-            currentScroll = window.scrollY;
-            targetScroll = Math.max(
-              0,
-              Math.min(target.getBoundingClientRect().top + window.scrollY - navHeight(), maxScroll())
-            );
-            if (!isScrolling) {
-              isScrolling = true;
-              requestAnimationFrame(step);
-            }
-          });
-        });
-      })();
-
-      // Inclinación 3D de la tarjeta de stats. Sin equivalente táctil, y
-      // apilada en angosto molesta, así que se limita a mouse + pantalla ancha.
-      (function () {
-        const card = document.querySelector('[data-tilt]');
-        if (!card) return;
-        if (!window.matchMedia('(hover: hover) and (min-width: 1025px)').matches) return;
-
-        document.addEventListener('mousemove', function (e) {
-          const rect = card.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          if (x > 0 && x < rect.width && y > 0 && y < rect.height) {
-            card.style.transform =
-              'rotateY(' +
-              ((x / rect.width - 0.5) * 20 - 10) +
-              'deg) rotateX(' +
-              ((y / rect.height - 0.5) * -20 + 5) +
-              'deg)';
-          } else {
-            card.style.transform = 'rotateY(-10deg) rotateX(5deg)';
-          }
-        });
-      })();
-    </script>
   </body>
 </html>

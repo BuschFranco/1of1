@@ -34,7 +34,7 @@ const links =
     <nav class="footer-links" aria-label="Footer">
       {links.map((l) => <a href={l.href}>{l.label}</a>)}
     </nav>
-    <div class="footer-copy">© {new Date().getFullYear()} 1OF1 BASKETBALL. ALL RIGHTS RESERVED.</div>
+    <div class="footer-copy">© {new Date().getFullYear()} 1OF1 Basketball. {t.footer.rights}</div>
   </div>
 </footer>
 
@@ -42,7 +42,7 @@ const links =
   .footer {
     padding-block: 32px;
     background: var(--bg-lowest);
-    border-top: 2px solid var(--border);
+    border-top: 1px solid var(--border);
   }
 
   .footer-inner {
@@ -67,13 +67,11 @@ const links =
   .footer-copy {
     font-family: var(--font-body);
     font-size: var(--fs-body);
-    color: var(--ink-footer);
+    color: var(--ink-variant);
   }
 
   .footer-copy {
-    opacity: 0.5;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    color: var(--ink-muted);
     text-align: center;
   }
 

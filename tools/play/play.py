@@ -15,6 +15,7 @@ Comandos:
   reply    --review-id ID --text "..."  responde una reseña
   listing  [--lang es-419]             muestra la ficha
   listing  --lang es-419 [--title ..] [--short ..] [--full ..]   la edita
+  screenshots [--replace a.png b.png ..]   lista o reemplaza las capturas de teléfono
 
 Cada cambio se hace dentro de un "edit" de Play que se confirma al final; si
 algo falla en el medio, el edit se descarta y no queda nada a medias.
@@ -31,6 +32,7 @@ from google.oauth2 import service_account
 
 PACKAGE = "com.buschfranco.oneofone"
 BASE = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
+UPLOAD = BASE.replace("googleapis.com/", "googleapis.com/upload/", 1)
 SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
 
 
@@ -155,6 +157,27 @@ def cmd_listing(p, a):
     p.edit(run, commit=bool(changes))
 
 
+def cmd_screenshots(p, a):
+    """Lista las capturas de teléfono de la ficha o las reemplaza (todo en un
+    solo edit: si algo falla no se confirma y quedan las que estaban)."""
+    def run(eid):
+        ruta = f"/edits/{eid}/listings/{a.lang}/phoneScreenshots"
+        print("Ahora:", len(p.call("GET", ruta).get("images", [])), "capturas")
+        if not a.replace:
+            return
+        p.call("DELETE", ruta)
+        for archivo in a.replace:
+            with open(archivo, "rb") as f:
+                r = p.s.post(f"{UPLOAD}{ruta}", params={"uploadType": "media"},
+                             data=f.read(), headers={"Content-Type": "image/png"},
+                             timeout=120)
+            if not r.ok:
+                raise SystemExit(f"{archivo}: {r.status_code} {r.text}")
+            print("Subida:", archivo)
+        print("Quedan:", len(p.call("GET", ruta).get("images", [])), "capturas")
+    p.edit(run, commit=bool(a.replace))
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -179,6 +202,9 @@ def main():
     s.add_argument("--title")
     s.add_argument("--short")
     s.add_argument("--full")
+    s = sub.add_parser("screenshots")
+    s.add_argument("--lang", default="es-419")
+    s.add_argument("--replace", nargs="+", metavar="PNG")
     a = ap.parse_args()
     if getattr(a, "fraction", None) is not None and not 0 < a.fraction < 1:
         sys.exit("--fraction va entre 0 y 1 (ej. 0.2 = 20 %)")

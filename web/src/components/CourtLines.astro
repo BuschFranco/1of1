@@ -1,0 +1,29 @@
+---
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<!-- Media cancha FIBA a escala (1 unidad = 1 metro): 15 x 14 m, zona de
+     4,90 x 5,80, triple a 6,75 y círculos de 1,80. -->
+<svg class:list={['court', className]} viewBox="-0.1 -0.1 15.2 14.2" aria-hidden="true">
+  <rect x="0" y="0" width="15" height="14"></rect>
+  <rect x="5.05" y="0" width="4.9" height="5.8"></rect>
+  <path d="M5.7 5.8 A1.8 1.8 0 0 0 9.3 5.8"></path>
+  <path d="M0.9 0 V2.99 A6.75 6.75 0 0 0 14.1 2.99 V0"></path>
+  <path d="M6.25 1.2 V1.575 A1.25 1.25 0 0 0 8.75 1.575 V1.2"></path>
+  <path d="M6.6 1.2 H8.4"></path>
+  <circle cx="7.5" cy="1.575" r="0.23"></circle>
+  <path d="M5.7 14 A1.8 1.8 0 0 1 9.3 14"></path>
+</svg>
+
+<style>
+  .court {
+    position: absolute;
+    pointer-events: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 0.09;
+  }
+</style>

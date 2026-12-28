@@ -15,7 +15,7 @@ export function url(lang: Lang, path = ''): string {
   return path ? `${prefix}/${path}` : `${prefix}/`;
 }
 
-/** Recurso estático de `public/`: `asset('hero-bg.png')` → `/1of1/hero-bg.png` */
+/** Recurso estático de `public/`: `asset('og-image.png')` → `/1of1/og-image.png` */
 export function asset(file: string): string {
   return `${BASE}/${file}`;
 }

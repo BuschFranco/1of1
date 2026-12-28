@@ -1,250 +1,113 @@
 ---
+import CourtLines from '../CourtLines.astro';
+import Phone from '../Phone.astro';
 import { useTranslations } from '../../i18n';
-import type { Lang } from '../../lib/urls';
+import { type Lang } from '../../lib/urls';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
-const t = useTranslations(lang);
-const items = t.features.items;
-const bars = t.features.bars;
+const f = useTranslations(lang).features;
 ---
 
-<section id="features" class="features section">
-  <div class="container">
-    <div class="section-head">
-      <h2 class="h2">{t.features.title}</h2>
-      <span class="eyebrow">{t.features.eyebrow}</span>
+<section id="features" class="how section--low">
+  <CourtLines class="how-court" />
+  <div class="container how-grid">
+    <div class="how-copy">
+      <h2 class="h2 h2--xl">{f.title}</h2>
+      <div class="rows">
+        {
+          f.items.map((it: { title: string; body: string }) => (
+            <article>
+              <h3 class="h3 h3--lg">{it.title}</h3>
+              <p class="body">{it.body}</p>
+            </article>
+          ))
+        }
+      </div>
+      <p class="how-credit">{f.shotCaption}</p>
     </div>
 
-    <div class="features-grid">
-      <!-- Encontrá tu cancha -->
-      <article class="card card-hover feature reveal reveal-left">
-        <span class="material-symbols-outlined feature-icon">{items[0].icon}</span>
-        <h3 class="h3">{items[0].title}</h3>
-        <p class="body">{items[0].body}</p>
-        <div class="feature-visual">
-          <!-- Los chips de filtro REALES del mapa de la app (el primero viene
-               activo por defecto). Antes había acá una captura hotlinkeada de OTRA
-               página web generada con una herramienta de diseño: no era la app. -->
-          <div class="feature-chips">
-            {
-              t.features.chips.map((c: string, i: number) => (
-                <span class:list={["chip", { "chip--on": i === 0 }]}>{c}</span>
-              ))
-            }
-          </div>
-        </div>
-      </article>
-
-      <!-- GPS game tracker -->
-      <article class="card card-hover feature reveal reveal-left">
-        <span class="material-symbols-outlined feature-icon">{items[1].icon}</span>
-        <h3 class="h3">{items[1].title}</h3>
-        <p class="body">{items[1].body}</p>
-        <div class="feature-gps">
-          <div class="gps-axis gps-axis--h"></div>
-          <div class="gps-axis gps-axis--v"></div>
-          <div class="gps-dot gps-dot--1"></div>
-          <div class="gps-dot gps-dot--2"></div>
-          <div class="gps-dot gps-dot--3"></div>
-          <div class="gps-tag">{t.features.liveTracking}</div>
-        </div>
-      </article>
-
-      <!-- Stats élite -->
-      <article class="card card-hover feature reveal reveal-right">
-        <span class="material-symbols-outlined feature-icon">{items[2].icon}</span>
-        <h3 class="h3">{items[2].title}</h3>
-        <p class="body">{items[2].body}</p>
-        <div class="feature-bars">
-          {
-            bars.map((b: { label: string; value: string; pct: number }) => (
-              <div class="bar">
-                <span class="bar-label">{b.label}</span>
-                <div class="bar-track">
-                  <div class="bar-fill" style={`width:${b.pct}%;`} />
-                </div>
-                <span class="bar-value">{b.value}</span>
-              </div>
-            ))
-          }
-        </div>
-      </article>
+    <div class="how-phones">
+      <Phone class="how-back" src="app-cancha.webp" alt={f.courtAlt} width={720} height={1260} />
+      <Phone class="how-front" src="app-mapa.webp" alt={f.shotAlt} width={720} height={1240} />
     </div>
   </div>
 </section>
 
 <style>
-  .features {
-    background: var(--bg-lowest);
+  .how {
+    position: relative;
+    overflow: hidden;
+    padding-top: var(--section-y-lg);
   }
 
-  /* auto-fit colapsa 3 → 2 → 1 columna sin necesidad de breakpoints. */
-  .features-grid {
+  .how :global(.how-court) {
+    width: 1100px;
+    right: -430px;
+    top: -120px;
+    color: var(--border);
+    opacity: 0.6;
+  }
+
+  .how-grid {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 24px;
+    grid-template-columns: 5fr 6fr;
+    gap: clamp(32px, 5vw, 64px);
+    align-items: end;
   }
 
-  .feature {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    position: relative;
-    overflow: hidden;
+  .how-copy {
+    padding-bottom: calc(var(--section-y-lg) + var(--slant));
   }
 
-  .feature-icon {
-    font-size: 48px;
-    color: var(--accent);
-  }
-
-  .feature-visual {
-    margin-top: auto;
-    padding-top: 16px;
-  }
-
-  .feature-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .chip {
-    font-family: var(--font-label);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  .how-credit {
+    font-size: var(--fs-micro);
     color: var(--ink-muted);
-    border: 1px solid var(--border);
-    border-radius: 100px;
-    padding: 8px 14px;
   }
 
-  .chip--on {
-    color: #fff;
-    background: var(--accent);
-    border-color: var(--accent);
+  /* Los dos teléfonos se pisan y los corta la diagonal de la sección naranja. */
+  .how-phones {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    align-items: end;
   }
 
-  .feature-gps {
-    margin-top: auto;
-    position: relative;
-    min-height: 120px;
-    width: 100%;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    background: var(--bg-lowest);
+  .how-phones :global(.phone) {
+    grid-row: 1;
   }
 
-  .gps-axis {
-    position: absolute;
-    background: var(--border);
-    opacity: 0.3;
-  }
-  .gps-axis--h {
-    top: 50%;
-    left: 0;
-    width: 100%;
-    height: 1px;
-  }
-  .gps-axis--v {
-    left: 50%;
-    top: 0;
-    width: 1px;
-    height: 100%;
+  .how-phones :global(.how-back) {
+    grid-column: 7 / 13;
+    margin-bottom: 170px;
+    z-index: 1;
   }
 
-  .gps-dot {
-    position: absolute;
-    background: var(--accent);
-    border-radius: 50%;
-  }
-  .gps-dot--1 {
-    top: 30%;
-    left: 20%;
-    width: 6px;
-    height: 6px;
-    box-shadow: 0 0 8px rgba(255, 107, 26, 0.8);
-  }
-  .gps-dot--2 {
-    top: 60%;
-    left: 45%;
-    width: 8px;
-    height: 8px;
-    box-shadow: 0 0 10px rgba(255, 107, 26, 0.8);
-  }
-  .gps-dot--3 {
-    top: 40%;
-    left: 70%;
-    width: 5px;
-    height: 5px;
-    box-shadow: 0 0 6px rgba(255, 107, 26, 0.6);
-    opacity: 0.7;
+  .how-phones :global(.how-front) {
+    grid-column: 1 / 8;
+    margin-bottom: -20px;
   }
 
-  .gps-tag {
-    position: absolute;
-    bottom: 8px;
-    left: 8px;
-    font-family: var(--font-label);
-    font-weight: 800;
-    font-size: var(--fs-nano);
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-style: italic;
+  /* El de atrás tiene que cerrarse abajo: ahí no lo corta nada. */
+  .how-phones :global(.how-back) {
+    border-bottom-width: 10px;
+    border-radius: 40px;
   }
 
-  .feature-bars {
-    margin-top: auto;
-    padding-top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    justify-content: center;
-    height: 100%;
-  }
+  @media (max-width: 900px) {
+    .how-grid {
+      grid-template-columns: 1fr;
+    }
 
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+    .how-copy {
+      padding-bottom: 0;
+    }
 
-  .bar-label,
-  .bar-value {
-    font-family: var(--font-label);
-    font-weight: 800;
-    font-size: var(--fs-nano);
-    text-transform: uppercase;
-  }
-
-  .bar-label {
-    color: var(--ink-variant);
-    /* 60px alcanzaba para "Tiros"; las etiquetas reales ("Efectividad",
-     * "% pts from 3") son más largas y se desbordaban de su columna. */
-    width: 92px;
-    flex-shrink: 0;
-  }
-
-  .bar-value {
-    color: var(--accent);
-    flex-shrink: 0;
-  }
-
-  .bar-track {
-    flex: 1;
-    min-width: 0;
-    height: 8px;
-    background: var(--bg-highest);
-  }
-
-  .bar-fill {
-    height: 100%;
-    background: var(--accent);
+    .how-phones {
+      max-width: 520px;
+      padding-bottom: 0;
+    }
   }
 </style>

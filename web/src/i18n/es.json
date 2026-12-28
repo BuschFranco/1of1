@@ -8,48 +8,46 @@
     "menu": "Abrir menú"
   },
   "hero": {
-    "badge": "BÁSQUET CALLEJERO",
     "title1": "LA CANCHA",
     "title2": "ES TUYA",
-    "subtitle": "La ventaja táctica definitiva para el jugador moderno. Encontrá canchas cerca tuyo, registrá cada sesión de juego sin tocar nada y subí en un ranking real.",
+    "subtitle": "Encontrá canchas de básquet cerca tuyo, registrá cada sesión de juego sin tocar nada y subí en un ranking real.",
     "cta1": "DESCARGAR AHORA",
     "cta2": "VER CARACTERÍSTICAS",
-    "freeNote": "Sin suscripciones. Sin costos ocultos.",
-    "freeAccent": "100% gratis."
+    "freeNote": "Sin suscripciones. Sin costos ocultos. 100% gratis."
   },
   "features": {
-    "title": "MANUAL DE JUEGO",
-    "eyebrow": "01 // CARACTERÍSTICAS",
+    "title": "Cómo funciona",
     "items": [
-      { "icon": "location_on", "title": "ENCONTRÁ TU CANCHA", "body": "Un mapa con las canchas de tu zona: horarios, superficie, iluminación y cuáles están abiertas ahora. Elegí cómo llegar, caminando o en vehículo." },
-      { "icon": "distance", "title": "SE REGISTRA SOLO", "body": "Llegás a la cancha y tu sesión de juego arranca sola; te vas y se cierra sola. Funciona incluso con la app cerrada. Vos no tocás nada." },
-      { "icon": "analytics", "title": "TU PARTIDO, TUS NÚMEROS", "body": "Cargás cuántos partidos jugaste, cuántos ganaste y en qué formato, de 1v1 a 5v5. La app te devuelve puntos por partido, efectividad y tu mejor partido." }
+      {
+        "title": "ENCONTRÁ TU CANCHA",
+        "body": "Un mapa con las canchas de tu zona: horarios, superficie, iluminación y cuáles están abiertas ahora. Elegí cómo llegar, caminando o en vehículo."
+      },
+      {
+        "title": "SE REGISTRA SOLO",
+        "body": "Llegás a la cancha y tu sesión de juego arranca sola; te vas y se cierra sola. Funciona incluso con la app cerrada. Vos no tocás nada."
+      },
+      {
+        "title": "TU PARTIDO, TUS NÚMEROS",
+        "body": "Cargás cuántos partidos jugaste, cuántos ganaste y en qué formato, de 1v1 a 5v5. La app te devuelve puntos por partido, efectividad y tu mejor partido."
+      }
     ],
-    "liveTracking": "DETECCIÓN AUTOMÁTICA",
-    "chips": ["Cerca", "Abierto ahora", "Iluminada", "Gratis", "Interior"],
-    "bars": [
-      { "label": "Efectividad", "value": "62%", "pct": 62 },
-      { "label": "% pts de 3", "value": "34%", "pct": 34 },
-      { "label": "Zona pico", "value": "53%", "pct": 53 },
-      { "label": "Zona máx.", "value": "33%", "pct": 33 },
-      { "label": "Cardio", "value": "13%", "pct": 13 }
-    ]
+    "shotAlt": "Mapa de 1of1 con canchas de Buenos Aires y los filtros Cerca, Abierto ahora, Iluminada, Gratis e Interior.",
+    "shotCaption": "El mapa de la app, en Buenos Aires. Datos de mapa © Google.",
+    "courtAlt": "Detalle de la cancha Chacarita de los Colegiales en 1of1: foto, rating y el rey de la temporada."
   },
   "stats": {
-    "title": "DOMINÁ TUS",
-    "titleAccent": "MÉTRICAS",
+    "title": "DOMINÁ TUS MÉTRICAS",
     "shotAlt": "Perfil de 1of1: nivel, EXP, partidos, racha y ranking.",
-    "desc": "No solo juegues — analizá. Cada sesión queda registrada: cuántos partidos jugaste, cuántos ganaste y cuántos puntos hiciste en cada uno. Con un reloj conectado se suma el esfuerzo real: pulso por zonas, calorías y distancia.",
+    "desc": "Cada sesión queda registrada: cuántos partidos jugaste, cuántos ganaste y cuántos puntos hiciste en cada uno. Con un reloj conectado se suma el esfuerzo real: pulso por zonas, calorías y distancia.",
     "list": [
       "Puntos por partido, mejor partido y efectividad",
       "Pulso por zonas de esfuerzo y calorías con récord personal",
       "Ranking por semana, mes, temporada o total"
-    ],
-    "cta": "VER MIS DATOS"
+    ]
   },
   "cta": {
-    "title": "LIBERÁ TU POTENCIAL",
-    "subtitle": "Encontrá dónde jugar, registrá cada sesión y llevá tu progreso con vos. La próxima cancha te está esperando.",
+    "title": "La próxima cancha te espera",
+    "subtitle": "Encontrá dónde jugar, registrá cada sesión y llevá tu progreso con vos.",
     "appStore": "APP STORE",
     "playStore": "PLAY STORE",
     "comingSoon": "Próximamente",
@@ -62,68 +60,40 @@
     "download": "Descargar",
     "terms": "Términos",
     "privacy": "Privacidad",
-    "deleteAccount": "Eliminar cuenta"
+    "deleteAccount": "Eliminar cuenta",
+    "rights": "Todos los derechos reservados."
   },
   "community": {
-    "title": "SQUAD & COMMUNITY",
-    "eyebrow": "02 // LA ALIANZA",
+    "title": "Jugá con tu gente",
     "share": {
       "title": "Compartí tus resultados",
       "body": "Al cerrar tu sesión, la app arma una tarjeta lista para tus historias: resultado, marcador y tus números, hecha para leerse hasta en miniatura. Compartila con tu crew y desafialos a superarla."
     },
     "socialHub": {
-      "title": "SOCIAL HUB",
-      "body": "Sumá amigos por su @handle y mirá quién está jugando y dónde, cuando te comparten su estado. Chateá con tu crew y coordiná cada pickup desde la app.",
-      "friendsActive": "3 AMIGOS ACTIVOS AHORA",
-      "friend1": "[BOCA]@agus",
-      "friend1Status": "Jugando en Plaza Italia",
-      "friend2": "[CLAN]@tomi_b",
-      "friend2Status": "Jugó en Houssay · hace 1h",
-      "friend3": "[RIV]@santi_k",
-      "friend3Status": "Offline"
+      "title": "Tus amigos",
+      "body": "Sumá amigos por su @handle y mirá quién está jugando y dónde, cuando te comparten su estado. Chateá con tu crew y coordiná cada pickup desde la app."
     },
     "pickups": {
-      "title": "PICKUPS & EVENTS",
-      "body": "Armá un pickup en la cancha que quieras, invitá a tu crew y coordinen todo desde el chat: equipos, horario y a cuántos puntos se juega.",
-      "event1": "PARTIDO_DOMINGO_@_9PM",
-      "event1Status": "UNIDO",
-      "event2": "INVITACION_ABIERTA",
-      "event2Status": "INSCRIBITE",
-      "publicTag": "Pickups públicos",
-      "publicBody": "Publicá el partido y cualquiera puede sumarse desde el mapa, sin invitación. Ideal para cuando faltan dos y no querés quedarte afuera."
+      "title": "Armá un pickup",
+      "body": "Armá un pickup en la cancha que quieras, invitá a tu crew y coordinen todo desde el chat: equipos, horario y a cuántos puntos se juega. Si lo hacés público, cualquiera puede sumarse desde el mapa, sin invitación."
     },
     "clan": {
-      "badge": "CLANES",
-      "title": "CONQUER THE COURT",
-      "body": "Ponete el tag de tu clan y sumá EXP en tu cancha. El clan con más EXP de la temporada reclama el título de",
-      "highlight": "CANCHA CONQUISTADA POR EL CLAN",
-      "currentRulers": "GOBERNANTES ACTUALES",
-      "clanName": "RENN",
-      "cta": "DEFENDER MI CANCHA"
+      "title": "Conquistá la cancha",
+      "body": "Ponete el tag de tu clan y sumá EXP en tu cancha. El clan con más EXP de la temporada la conquista."
     },
-    "leaderboard": {
-      "title": "KING OF THE COURT",
-      "rank1": "@phantom_hooper",
-      "rank1Stats": "342 VICTORIAS // 94% EFECT.",
-      "rank2": "@skywalker_x",
-      "rank2Stats": "289 VICTORIAS // 88% EFECT.",
-      "rank3": "@bucket_god_7",
-      "rank3Stats": "256 VICTORIAS // 82% EFECT.",
-      "yourRank": "TU RANKING",
-      "rankNumber": "#1.432",
-      "nextTier": "SIGUIENTE NIVEL",
-      "nextTierXP": "120 EXP"
-    }
+    "king": {
+      "title": "Rey de la cancha",
+      "body": "Cada cancha tiene también su rey: el jugador que más EXP sumó ahí en la temporada."
+    },
+    "shotAlt": "Pantalla para crear un pickup en 1of1: cancha, fecha, formato y puntos."
   },
   "discover": {
     "title": "DEJÁ TU FIRMA",
-    "eyebrow": "03 // EXPLORACIÓN",
-    "lead": "El mapa no lo armamos nosotros: lo arman los que salen a buscar. ¿Conocés un playón que no figura? Sumalo y queda firmado con tu nombre para siempre, a la vista de todos los que jueguen ahí después.",
-    "body": "Cada cancha que agregás es una cancha más donde alguien de tu barrio va a poder jugar mañana. Los descubridores no se borran: la firma queda mientras la cancha exista.",
+    "lead": "El mapa lo arman los que salen a buscar canchas. ¿Conocés un playón que no figura? Sumalo y queda firmado con tu nombre, a la vista de todos los que jueguen ahí después.",
+    "body": "La firma queda mientras la cancha exista.",
     "note": "Revisamos cada cancha antes de publicarla para que el mapa sea confiable. Te avisamos cuando se apruebe.",
     "signature": {
       "court": "Playón Municipal",
-      "meta": "Exterior · Cemento",
       "label": "Compartida por:",
       "clan": "[MDG]",
       "handle": "@franco.b"
@@ -131,27 +101,28 @@
   },
   "seasons": {
     "title": "DOS TEMPORADAS POR AÑO",
-    "eyebrow": "04 // TEMPORADAS",
-    "lead": "La competencia se corta en semestres de calendario. No es una ventana que se arrastra: son fechas fijas, iguales para todos, que sabés de memoria.",
+    "lead": "La competencia se corta en semestres de calendario: fechas fijas, iguales para todos.",
     "splits": [
-      { "range": "1 ENE — 30 JUN", "label": "Primera temporada" },
-      { "range": "1 JUL — 31 DIC", "label": "Segunda temporada" }
+      {
+        "range": "1 ENE – 30 JUN",
+        "label": "Primera temporada"
+      },
+      {
+        "range": "1 JUL – 31 DIC",
+        "label": "Segunda temporada"
+      }
     ],
-    "whyTitle": "¿POR QUÉ SEMESTRES?",
     "why": [
       {
-        "icon": "restart_alt",
         "title": "Todos vuelven a arrancar",
         "body": "Si entrás hoy no estás a años de distancia del primero. Cada 1 de enero y cada 1 de julio la tabla se pone en cero y competís de igual a igual."
       },
       {
-        "icon": "workspace_premium",
         "title": "Los títulos se ponen en juego",
         "body": "Rey de la cancha y Cancha conquistada por el clan duran una temporada. Nadie se queda con la corona para siempre: hay que salir a defenderla."
       },
       {
-        "icon": "event_available",
-        "title": "Seis meses es tiempo real",
+        "title": "Seis meses alcanzan",
         "body": "Alcanza para que gane el que jugó de verdad y no el que tuvo una buena semana, pero es lo bastante corto para que siempre haya una revancha cerca."
       }
     ],
@@ -162,14 +133,10 @@
   },
   "wearables": {
     "title": "JUGÁ CON TU RELOJ PUESTO",
-    "eyebrow": "05 // TU FÍSICO",
-    "lead": "Si jugás con un smartwatch o una banda que sincronice con Health Connect, 1of1 lee el esfuerzo real de cada sesión —pulso, calorías, pasos y distancia— y lo convierte en métricas que no se pueden estimar a ojo.",
+    "lead": "Si jugás con un smartwatch o una banda que sincronice con Health Connect, 1of1 lee el esfuerzo real de cada sesión: pulso, calorías, pasos y distancia.",
     "comboTitle": "El cuerpo y el juego, juntos",
     "comboBody": "El reloj cuenta cuánto pusiste el cuerpo; los puntos que cargás al terminar cuentan cómo te fue en la cancha. Los dos quedan juntos en el detalle de cada sesión: zonas de pulso, calorías con récord personal y tus puntos por partido.",
-    "chartTitle": "ESFUERZO Y PUNTOS",
-    "chartPhysical": "Físico",
-    "chartGame": "Juego",
-    "chartFoot": "Los dos quedan guardados en cada sesión."
+    "photoAlt": "Jugador con un reloj inteligente apoyando la mano sobre una pelota de básquet."
   },
   "terms": {
     "badge": "1OF1",
@@ -177,13 +144,34 @@
     "updated": "Última actualización: 26 de diciembre de 2026",
     "intro": "Al crear una cuenta y usar 1of1 aceptás estos términos.",
     "sections": [
-      { "heading": "Uso de la app", "body": "1of1 te ayuda a encontrar canchas y registrar tus sesiones de juego. Sos responsable de la información que cargás (canchas, reseñas, handle, nombre) y de jugar de forma segura: la app no supervisa ni garantiza el estado de las canchas." },
-      { "heading": "Contenido y conducta", "body": "Sos responsable del contenido que publicás, incluidas reseñas de canchas y los mensajes que enviás en los chats de pickups. No se permite contenido ofensivo, ilegal, spam, acoso ni suplantación de identidad. Podés reportar contenido o usuarios inapropiados desde la app, y bloquear a otros usuarios. Revisamos los reportes y podemos eliminar contenido o suspender cuentas que violen estas reglas. No toleramos contenido abusivo. No está permitido usar la app para apostar ni para organizar partidos por dinero: los premios de un pickup no pueden ser en efectivo." },
-      { "heading": "Ubicación y segundo plano", "body": "La detección de sesiones de juego usa tu ubicación, incluso en segundo plano si lo autorizás. Podés desactivarla cuando quieras desde Ajustes → Privacidad o desde los permisos del sistema." },
-      { "heading": "Datos de salud", "body": "Las métricas de salud son informativas y no constituyen consejo médico." },
-      { "heading": "Responsabilidad", "body": "La app se ofrece \"tal cual\". No nos responsabilizamos por lesiones, pérdidas o daños derivados del uso de la app o de la asistencia a las canchas." },
-      { "heading": "Baja", "body": "Podés eliminar tu cuenta en cualquier momento desde Ajustes → Eliminar cuenta." },
-      { "heading": "Ley aplicable y jurisdicción", "body": "Estos términos se rigen por las leyes de la República Argentina. Cualquier controversia se someterá a los tribunales ordinarios competentes de la Ciudad Autónoma de Buenos Aires, sin perjuicio de los derechos que la ley de tu país de residencia te reconozca como consumidor." }
+      {
+        "heading": "Uso de la app",
+        "body": "1of1 te ayuda a encontrar canchas y registrar tus sesiones de juego. Sos responsable de la información que cargás (canchas, reseñas, handle, nombre) y de jugar de forma segura: la app no supervisa ni garantiza el estado de las canchas."
+      },
+      {
+        "heading": "Contenido y conducta",
+        "body": "Sos responsable del contenido que publicás, incluidas reseñas de canchas y los mensajes que enviás en los chats de pickups. No se permite contenido ofensivo, ilegal, spam, acoso ni suplantación de identidad. Podés reportar contenido o usuarios inapropiados desde la app, y bloquear a otros usuarios. Revisamos los reportes y podemos eliminar contenido o suspender cuentas que violen estas reglas. No toleramos contenido abusivo. No está permitido usar la app para apostar ni para organizar partidos por dinero: los premios de un pickup no pueden ser en efectivo."
+      },
+      {
+        "heading": "Ubicación y segundo plano",
+        "body": "La detección de sesiones de juego usa tu ubicación, incluso en segundo plano si lo autorizás. Podés desactivarla cuando quieras desde Ajustes → Privacidad o desde los permisos del sistema."
+      },
+      {
+        "heading": "Datos de salud",
+        "body": "Las métricas de salud son informativas y no constituyen consejo médico."
+      },
+      {
+        "heading": "Responsabilidad",
+        "body": "La app se ofrece \"tal cual\". No nos responsabilizamos por lesiones, pérdidas o daños derivados del uso de la app o de la asistencia a las canchas."
+      },
+      {
+        "heading": "Baja",
+        "body": "Podés eliminar tu cuenta en cualquier momento desde Ajustes → Eliminar cuenta."
+      },
+      {
+        "heading": "Ley aplicable y jurisdicción",
+        "body": "Estos términos se rigen por las leyes de la República Argentina. Cualquier controversia se someterá a los tribunales ordinarios competentes de la Ciudad Autónoma de Buenos Aires, sin perjuicio de los derechos que la ley de tu país de residencia te reconozca como consumidor."
+      }
     ],
     "contactLabel": "Contacto",
     "email": "contacto@buschfranco.com",
@@ -195,11 +183,26 @@
     "updated": "Última actualización: 26 de diciembre de 2026",
     "intro": "Podés eliminar tu cuenta de 1of1 y los datos asociados en cualquier momento, tengas la app instalada o no.",
     "sections": [
-      { "heading": "Desde la app (inmediato)", "body": "Abrí 1of1 → Perfil → Ajustes → Eliminar cuenta. Confirmá y tu cuenta se borra al instante, sin esperar respuesta." },
-      { "heading": "Sin acceso a la app", "body": "Escribinos a contacto@buschfranco.com desde el mismo email con el que te registraste, con el asunto \"Eliminar mi cuenta\". Procesamos el pedido en un plazo de hasta 30 días y te confirmamos por mail cuando esté hecho." },
-      { "heading": "Qué se elimina", "body": "Tu perfil (nombre, handle, foto, insignia de clan), tu historial de sesiones de juego y estadísticas, tus reseñas de canchas, tus publicaciones y comentarios, tus amistades, los pickups que creaste y sus chats, y los mensajes que enviaste. Las canchas que propusiste quedan en el mapa, sin tu nombre ni tu email. Los datos de salud (Health Connect) nunca salieron de tu teléfono, así que no hay nada que borrar del servidor." },
-      { "heading": "Qué puede conservarse un tiempo", "body": "Las copias de seguridad de la base de datos pueden conservar la información hasta 90 días antes de eliminarse por completo, y algunos registros pueden retenerse si la ley lo exige (por ejemplo, para prevenir fraude)." },
-      { "heading": "Cuentas de Google", "body": "Si te registraste con Google, eliminar tu cuenta de 1of1 no afecta tu cuenta de Google. Podés revisar los permisos que le diste a 1of1 desde la configuración de tu cuenta de Google." }
+      {
+        "heading": "Desde la app (inmediato)",
+        "body": "Abrí 1of1 → Perfil → Ajustes → Eliminar cuenta. Confirmá y tu cuenta se borra al instante, sin esperar respuesta."
+      },
+      {
+        "heading": "Sin acceso a la app",
+        "body": "Escribinos a contacto@buschfranco.com desde el mismo email con el que te registraste, con el asunto \"Eliminar mi cuenta\". Procesamos el pedido en un plazo de hasta 30 días y te confirmamos por mail cuando esté hecho."
+      },
+      {
+        "heading": "Qué se elimina",
+        "body": "Tu perfil (nombre, handle, foto, insignia de clan), tu historial de sesiones de juego y estadísticas, tus reseñas de canchas, tus publicaciones y comentarios, tus amistades, los pickups que creaste y sus chats, y los mensajes que enviaste. Las canchas que propusiste quedan en el mapa, sin tu nombre ni tu email. Los datos de salud (Health Connect) nunca salieron de tu teléfono, así que no hay nada que borrar del servidor."
+      },
+      {
+        "heading": "Qué puede conservarse un tiempo",
+        "body": "Las copias de seguridad de la base de datos pueden conservar la información hasta 90 días antes de eliminarse por completo, y algunos registros pueden retenerse si la ley lo exige (por ejemplo, para prevenir fraude)."
+      },
+      {
+        "heading": "Cuentas de Google",
+        "body": "Si te registraste con Google, eliminar tu cuenta de 1of1 no afecta tu cuenta de Google. Podés revisar los permisos que le diste a 1of1 desde la configuración de tu cuenta de Google."
+      }
     ],
     "contactLabel": "Contacto",
     "email": "contacto@buschfranco.com",
@@ -211,17 +214,50 @@
     "updated": "Última actualización: 26 de diciembre de 2026",
     "intro": "1of1 (\"la app\") es una aplicación para encontrar canchas de básquet y registrar tus sesiones de juego. Esta política explica qué datos usamos y por qué.",
     "sections": [
-      { "heading": "Qué datos recolectamos", "body": "Datos de cuenta: nombre, email y, opcionalmente, ciudad y teléfono que cargás al registrarte. Tu fecha de nacimiento se guarda para verificar y acreditar que cumplís la edad mínima. Handle y datos de perfil: apodo público, insignia de clan, foto (si iniciás sesión con Google) y tus estadísticas de juego. Ubicación: la usamos para mostrarte canchas cercanas y detectar cuándo estás jugando; con el permiso \"Siempre\" funciona con la app cerrada. No almacenamos tus coordenadas en nuestra base, solo en qué cancha jugaste (ver \"Servicios de terceros\"). Datos de salud (opcional): si conectás Salud (Health Connect), leemos calorías, pulso, frecuencia cardíaca en reposo, pasos y distancia de tus sesiones de juego, además de las sesiones de ejercicio que registre tu reloj. Solo los leemos (nunca escribimos en tu historial de salud) y quedan ÚNICAMENTE en tu dispositivo: no se suben a nuestros servidores. Usamos solo lo que registra tu reloj, anillo o pulsera: lo que mide el propio teléfono se descarta. Peso y sexo (opcionales): si los cargás, se guardan solo en tu dispositivo y se usan para estimar las calorías de tus sesiones a partir del pulso de tu reloj; no se suben a nuestros servidores. Actividad de juego: historial de sesiones (cancha, fecha, duración, resultado, marcador, formato y los puntos que cargás), tus rachas pasadas, tus canchas favoritas y los usuarios que bloqueaste. Esto se respalda en nuestro servidor para que no lo pierdas si reinstalás la app o cambiás de celular. Las métricas de salud NO se respaldan: quedan solo en tu dispositivo. Mensajes: el contenido de los chats de pickups se guarda en nuestro servidor para mostrárselo a los participantes de ese pickup." },
-      { "heading": "Para qué los usamos", "body": "Para hacer funcionar la app: ubicarte en el mapa, detectar y puntuar tus sesiones de juego, mostrar tu perfil y rankings, y conectar la comunidad (amigos, pickups y sus chats)." },
-      { "heading": "Dónde se guardan", "body": "Los datos de cuenta, juego y mensajes se almacenan en nuestro backend y base de datos propios, en un servidor de Hetzner Online GmbH (Alemania). Las fotos de canchas se guardan en Cloudflare R2, y Cloudflare (Cloudflare, Inc.) protege y entrega el tráfico de la app. Las versiones anteriores de la app pasan por Render (Render Services, Inc., Estados Unidos), que solo reenvía los pedidos al servidor sin guardarlos. Estos proveedores actúan como encargados del tratamiento por nuestra cuenta. Al usar la app aceptás esta transferencia internacional de datos. Los datos de salud no salen de tu teléfono." },
-      { "heading": "Servicios de terceros", "body": "Usamos servicios de Google para funciones del mapa: Google Maps (mostrar el mapa), Geocoding (convertir direcciones en coordenadas) y Directions (calcular rutas). Al usar esas funciones, tu ubicación y/o la dirección consultada se envían a Google. Las consultas de zona y de rutas pasan por nuestro servidor, que las reenvía a Google y no guarda las coordenadas en la base de datos. Si iniciás sesión con Google, tu autenticación y foto de perfil las provee Google Sign-In. Para mejorar la app usamos Google Analytics para Firebase (Google LLC), que registra de forma estadística qué pantallas abrís y qué acciones hacés (por ejemplo, compartir un resultado, crear un pickup o dejar una reseña), junto con un identificador de instalación de la app y datos técnicos del dispositivo (modelo, versión de Android, país aproximado). No le enviamos tu nombre, email, handle, mensajes, ubicación ni datos de salud. El tratamiento que hace Google se rige por su propia política de privacidad (policies.google.com/privacy)." },
-      { "heading": "Notificaciones", "body": "La app muestra notificaciones locales en tu dispositivo: aviso de llegada a una cancha, cronómetro de la sesión de juego y, si lo dejás activado, un recordatorio para volver a jugar cuando pasan varios días sin una sesión (como mucho tres seguidos, y solo hasta que vuelvas a jugar). Se generan en tu teléfono: no las enviamos desde nuestros servidores ni compartimos datos con terceros para mostrarlas. Podés apagarlas desde los permisos del sistema, y el recordatorio de volver a jugar desde Ajustes → Privacidad." },
-      { "heading": "Noticias", "body": "Las secciones de Partidos y Noticias muestran resultados, estadísticas y notas de básquet (NBA, WNBA y Liga Nacional) que nuestro servidor obtiene de ESPN y NewsData.io. Para eso no enviamos ningún dato tuyo a esos servicios: la consulta es solo por liga o por partido." },
-      { "heading": "Cuánto tiempo los conservamos", "body": "Conservamos tus datos mientras tu cuenta esté activa. Si eliminás tu cuenta, los borramos de nuestra base; pueden persistir por un tiempo breve en copias de respaldo antes de eliminarse por completo." },
-      { "heading": "Qué ven otros usuarios", "body": "Otros usuarios pueden ver tu nombre, handle, insignia y estadísticas públicas. En los chats de pickups, los participantes ven los mensajes que enviás y tu handle. Tu presencia \"jugando\", la cancha y el tiempo solo se comparten si activás esos permisos en Ajustes → Privacidad (todos vienen desactivados por defecto)." },
-      { "heading": "Tus derechos", "body": "Podés acceder, rectificar o eliminar tus datos. Desde Ajustes → Eliminar cuenta borrás tu cuenta y tus datos de nuestra base (también podés hacerlo sin la app: ver \"Eliminar cuenta\"). Escribinos a contacto@buschfranco.com para ejercer cualquier derecho (Ley 25.326 de Argentina y, según tu jurisdicción, derechos equivalentes como los de CCPA/CPRA en EE.UU.)." },
-      { "heading": "Menores", "body": "La app no está dirigida a menores de 13 años y no recolectamos datos de ellos a sabiendas. Si sos menor de edad, usá la app con autorización de tu representante legal." },
-      { "heading": "Cambios", "body": "Podemos actualizar esta política; avisaremos dentro de la app. Ante dudas, escribinos a contacto@buschfranco.com." }
+      {
+        "heading": "Qué datos recolectamos",
+        "body": "Datos de cuenta: nombre, email y, opcionalmente, ciudad y teléfono que cargás al registrarte. Tu fecha de nacimiento se guarda para verificar y acreditar que cumplís la edad mínima. Handle y datos de perfil: apodo público, insignia de clan, foto (si iniciás sesión con Google) y tus estadísticas de juego. Ubicación: la usamos para mostrarte canchas cercanas y detectar cuándo estás jugando; con el permiso \"Siempre\" funciona con la app cerrada. No almacenamos tus coordenadas en nuestra base, solo en qué cancha jugaste (ver \"Servicios de terceros\"). Datos de salud (opcional): si conectás Salud (Health Connect), leemos calorías, pulso, frecuencia cardíaca en reposo, pasos y distancia de tus sesiones de juego, además de las sesiones de ejercicio que registre tu reloj. Solo los leemos (nunca escribimos en tu historial de salud) y quedan ÚNICAMENTE en tu dispositivo: no se suben a nuestros servidores. Usamos solo lo que registra tu reloj, anillo o pulsera: lo que mide el propio teléfono se descarta. Peso y sexo (opcionales): si los cargás, se guardan solo en tu dispositivo y se usan para estimar las calorías de tus sesiones a partir del pulso de tu reloj; no se suben a nuestros servidores. Actividad de juego: historial de sesiones (cancha, fecha, duración, resultado, marcador, formato y los puntos que cargás), tus rachas pasadas, tus canchas favoritas y los usuarios que bloqueaste. Esto se respalda en nuestro servidor para que no lo pierdas si reinstalás la app o cambiás de celular. Las métricas de salud NO se respaldan: quedan solo en tu dispositivo. Mensajes: el contenido de los chats de pickups se guarda en nuestro servidor para mostrárselo a los participantes de ese pickup."
+      },
+      {
+        "heading": "Para qué los usamos",
+        "body": "Para hacer funcionar la app: ubicarte en el mapa, detectar y puntuar tus sesiones de juego, mostrar tu perfil y rankings, y conectar la comunidad (amigos, pickups y sus chats)."
+      },
+      {
+        "heading": "Dónde se guardan",
+        "body": "Los datos de cuenta, juego y mensajes se almacenan en nuestro backend y base de datos propios, en un servidor de Hetzner Online GmbH (Alemania). Las fotos de canchas se guardan en Cloudflare R2, y Cloudflare (Cloudflare, Inc.) protege y entrega el tráfico de la app. Las versiones anteriores de la app pasan por Render (Render Services, Inc., Estados Unidos), que solo reenvía los pedidos al servidor sin guardarlos. Estos proveedores actúan como encargados del tratamiento por nuestra cuenta. Al usar la app aceptás esta transferencia internacional de datos. Los datos de salud no salen de tu teléfono."
+      },
+      {
+        "heading": "Servicios de terceros",
+        "body": "Usamos servicios de Google para funciones del mapa: Google Maps (mostrar el mapa), Geocoding (convertir direcciones en coordenadas) y Directions (calcular rutas). Al usar esas funciones, tu ubicación y/o la dirección consultada se envían a Google. Las consultas de zona y de rutas pasan por nuestro servidor, que las reenvía a Google y no guarda las coordenadas en la base de datos. Si iniciás sesión con Google, tu autenticación y foto de perfil las provee Google Sign-In. Para mejorar la app usamos Google Analytics para Firebase (Google LLC), que registra de forma estadística qué pantallas abrís y qué acciones hacés (por ejemplo, compartir un resultado, crear un pickup o dejar una reseña), junto con un identificador de instalación de la app y datos técnicos del dispositivo (modelo, versión de Android, país aproximado). No le enviamos tu nombre, email, handle, mensajes, ubicación ni datos de salud. El tratamiento que hace Google se rige por su propia política de privacidad (policies.google.com/privacy)."
+      },
+      {
+        "heading": "Notificaciones",
+        "body": "La app muestra notificaciones locales en tu dispositivo: aviso de llegada a una cancha, cronómetro de la sesión de juego y, si lo dejás activado, un recordatorio para volver a jugar cuando pasan varios días sin una sesión (como mucho tres seguidos, y solo hasta que vuelvas a jugar). Se generan en tu teléfono: no las enviamos desde nuestros servidores ni compartimos datos con terceros para mostrarlas. Podés apagarlas desde los permisos del sistema, y el recordatorio de volver a jugar desde Ajustes → Privacidad."
+      },
+      {
+        "heading": "Noticias",
+        "body": "Las secciones de Partidos y Noticias muestran resultados, estadísticas y notas de básquet (NBA, WNBA y Liga Nacional) que nuestro servidor obtiene de ESPN y NewsData.io. Para eso no enviamos ningún dato tuyo a esos servicios: la consulta es solo por liga o por partido."
+      },
+      {
+        "heading": "Cuánto tiempo los conservamos",
+        "body": "Conservamos tus datos mientras tu cuenta esté activa. Si eliminás tu cuenta, los borramos de nuestra base; pueden persistir por un tiempo breve en copias de respaldo antes de eliminarse por completo."
+      },
+      {
+        "heading": "Qué ven otros usuarios",
+        "body": "Otros usuarios pueden ver tu nombre, handle, insignia y estadísticas públicas. En los chats de pickups, los participantes ven los mensajes que enviás y tu handle. Tu presencia \"jugando\", la cancha y el tiempo solo se comparten si activás esos permisos en Ajustes → Privacidad (todos vienen desactivados por defecto)."
+      },
+      {
+        "heading": "Tus derechos",
+        "body": "Podés acceder, rectificar o eliminar tus datos. Desde Ajustes → Eliminar cuenta borrás tu cuenta y tus datos de nuestra base (también podés hacerlo sin la app: ver \"Eliminar cuenta\"). Escribinos a contacto@buschfranco.com para ejercer cualquier derecho (Ley 25.326 de Argentina y, según tu jurisdicción, derechos equivalentes como los de CCPA/CPRA en EE.UU.)."
+      },
+      {
+        "heading": "Menores",
+        "body": "La app no está dirigida a menores de 13 años y no recolectamos datos de ellos a sabiendas. Si sos menor de edad, usá la app con autorización de tu representante legal."
+      },
+      {
+        "heading": "Cambios",
+        "body": "Podemos actualizar esta política; avisaremos dentro de la app. Ante dudas, escribinos a contacto@buschfranco.com."
+      }
     ],
     "contactLabel": "Contacto",
     "email": "contacto@buschfranco.com",
