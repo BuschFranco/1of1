@@ -1,6 +1,6 @@
 ---
 import { useTranslations } from '../../i18n';
-import { asset, type Lang } from '../../lib/urls';
+import { type Lang } from '../../lib/urls';
 
 interface Props {
   lang: Lang;
@@ -40,12 +40,23 @@ const s = t.seasons;
       </div>
 
       <div class="seasons-side">
-        <!-- Captura REAL del detalle de una cancha (rating y conquista),
-             recortada para que no salgan nombres ni ubicación. -->
-        <figure class="shot">
-          <img src={asset('app-conquista.png')} alt={s.shotAlt} width="986" height="395" loading="lazy" decoding="async" />
-          <figcaption>{s.shotCaption}</figcaption>
-        </figure>
+        <!-- El bloque "Quién manda esta temporada" del detalle de cancha
+             (detail_screen.dart, _CourtStandings), con datos inventados. -->
+        <div class="ruler">
+          <h3 class="h3">{s.ruler.title}</h3>
+          <dl>
+            {
+              s.ruler.rows.map(([name, role, exp]: string[]) => (
+                <div>
+                  <dt>{role}</dt>
+                  <dd class="ruler-name">{name}</dd>
+                  <dd class="ruler-exp">{exp} <span>EXP</span></dd>
+                </div>
+              ))
+            }
+          </dl>
+          <p class="ruler-note">{s.shotCaption}</p>
+        </div>
         <div>
           <h3 class="h3">{s.keepTitle}</h3>
           <p class="body seasons-keep">{s.keepBody}</p>
@@ -108,6 +119,57 @@ const s = t.seasons;
     flex-direction: column;
     gap: 40px;
     margin-top: 28px;
+  }
+
+  .ruler dl {
+    margin-top: 8px;
+  }
+
+  .ruler dl > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 16px;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ruler-name {
+    grid-area: 1 / 1;
+    font-family: var(--font-display);
+    font-size: 34px;
+    line-height: 1.15;
+    color: var(--ink-strong);
+  }
+
+  .ruler dl > div:last-child .ruler-name {
+    color: var(--accent);
+  }
+
+  .ruler dt {
+    grid-area: 2 / 1;
+    color: var(--ink-variant);
+  }
+
+  .ruler-exp {
+    grid-area: 1 / 2 / 3;
+    font-family: var(--font-label);
+    font-weight: 800;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-strong);
+  }
+
+  .ruler-exp span {
+    font-family: var(--font-body);
+    font-size: 15px;
+    color: var(--ink-variant);
+  }
+
+  .ruler-note {
+    margin-top: 12px;
+    font-size: 15px;
+    color: var(--ink-muted);
   }
 
   .seasons-keep {

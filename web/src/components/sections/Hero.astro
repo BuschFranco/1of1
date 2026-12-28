@@ -1,4 +1,6 @@
 ---
+import CourtLines from '../CourtLines.astro';
+import Phone from '../Phone.astro';
 import { useTranslations } from '../../i18n';
 import { asset, type Lang } from '../../lib/urls';
 
@@ -7,54 +9,110 @@ interface Props {
 }
 const { lang } = Astro.props;
 const t = useTranslations(lang);
+const live = t.hero.live;
 ---
 
+<!-- Media pantalla naranja con la cancha dibujada, media pantalla de foto, y el
+     corte en diagonal entre las dos: los mismos recursos del resto de la home. -->
+<link rel="preload" as="image" href={asset('foto-calle.webp')} fetchpriority="high" />
 <section class="hero">
-  <div class="hero-bg" style={`background-image:url(${asset('foto-calle.webp')});`}></div>
-  <div class="hero-scrim"></div>
+  <div class="hero-photo" style={`background-image:url(${asset('foto-calle.webp')});`}></div>
+  <div class="hero-panel"><CourtLines class="hero-court" /></div>
 
   <div class="hero-inner container">
     <div class="hero-copy">
       <h1 class="hero-title">
         <span class="hero-line">{t.hero.title1}</span>
-        <span class="hero-line hero-line--accent">{t.hero.title2}</span>
+        <span class="hero-line hero-line--2">{t.hero.title2}</span>
       </h1>
       <p class="hero-sub">{t.hero.subtitle}</p>
       <div class="hero-actions">
-        <a href="#descargar" class="btn btn--lg btn--solid"><span>{t.hero.cta1}</span></a>
-        <a href="#features" class="btn btn--lg btn--ghost-white"><span>{t.hero.cta2}</span></a>
+        <a href="#descargar" class="btn btn--lg hero-main"><span>{t.hero.cta1}</span></a>
+        <a href="#features" class="btn btn--lg hero-more"><span>{t.hero.cta2}</span></a>
       </div>
       <p class="hero-free">{t.hero.freeNote}</p>
     </div>
   </div>
+
+  <!-- La app con una sesión en curso. El banner es el de home_screen.dart
+       (cronómetro, multiplicador, EXP y cancha), agrandado para que salga del
+       teléfono; tapa el cronómetro en reposo y los filtros de la captura. Los
+       botones son parte del dibujo, no controles: por eso es una imagen. -->
+  <div class="hero-app" role="img" aria-label={live.liveAlt}>
+    <div class="hero-phone"><Phone src="app-mapa.webp" alt="" width={720} height={1240} /></div>
+    <div class="live" data-live aria-hidden="true">
+      <i class="live-dot"></i>
+      <span class="live-info">
+        <span class="live-top">
+          <b data-live-time>47:12</b>
+          <em data-live-mult>x1.42</em>
+          <strong data-live-exp>+67 EXP</strong>
+        </span>
+        <span class="live-court">{live.playing} <b>Chacarita</b></span>
+      </span>
+      <span class="live-pause"><svg viewBox="0 0 12 12"><path d="M3 2h2v8H3zM7 2h2v8H7z" fill="currentColor"></path></svg></span>
+      <span class="live-stop">{live.stop}</span>
+    </div>
+  </div>
 </section>
+
+<script is:inline>
+  // El cronómetro corre de verdad, con la misma cuenta que la app
+  // (play_session_service.dart: multiplierFor y currentTimePoints).
+  (function () {
+    const box = document.querySelector('[data-live]');
+    if (!box) return;
+    const from = Date.now() - (47 * 60 + 12) * 1000;
+    const $ = (k) => box.querySelector('[data-live-' + k + ']');
+    const two = (n) => String(n).padStart(2, '0');
+    function tick() {
+      const s = Math.floor((Date.now() - from) / 1000);
+      const mult = 1 + (1.8 - 1) * Math.min(s, 5400) / 5400;
+      $('time').textContent = two(Math.floor(s / 60)) + ':' + two(s % 60);
+      $('mult').textContent = 'x' + mult.toFixed(2);
+      $('exp').textContent = '+' + Math.round(Math.floor(s / 60) * mult) + ' EXP';
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+</script>
 
 <style>
   .hero {
     position: relative;
-    min-height: min(100vh, 900px);
-    min-height: min(100dvh, 900px);
+    z-index: 1;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
+    min-height: min(100vh, 940px);
+    min-height: min(100dvh, 940px);
+    margin-bottom: calc(var(--slant) * -1);
+    padding-block: calc(var(--nav-h) + 32px) calc(var(--slant) + 24px);
     overflow: hidden;
-    padding-block: calc(var(--nav-h) + 32px) calc(var(--slant) + 40px);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--slant)), 0 100%);
   }
 
-  .hero-bg {
+  .hero-photo {
     position: absolute;
-    /* Corrida hacia afuera para que el titular no le tape la cara. */
-    inset: 0 -11% 0 auto;
-    width: 72%;
+    /* Arranca detrás del naranja para que el jugador quede libre, entre la
+     * diagonal y el teléfono. */
+    inset: var(--nav-h) 0 0 36%;
     background-size: cover;
-    background-position: center 6%;
+    background-position: 40% 12%;
   }
 
-  .hero-scrim {
+  .hero-panel {
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(to top, var(--bg), transparent 45%),
-      linear-gradient(to right, var(--bg) 39%, rgba(13, 20, 30, 0.3) 60%, transparent 78%);
+    overflow: hidden;
+    background: var(--accent);
+    clip-path: polygon(0 0, 62% 0, 49% 100%, 0 100%);
+  }
+
+  .hero-panel :global(.hero-court) {
+    width: 1050px;
+    left: -330px;
+    top: -60px;
+    color: #d95310;
   }
 
   .hero-inner {
@@ -64,54 +122,191 @@ const t = useTranslations(lang);
   .hero-title {
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: var(--fs-hero);
+    font-size: clamp(72px, min(11.4vw, 21vh), 164px);
     line-height: 0.98;
     text-transform: uppercase;
     letter-spacing: -0.015em;
-    color: var(--ink-strong);
+    color: var(--accent-ink);
   }
 
   .hero-line {
     display: block;
     width: fit-content;
-  }
-
-  .hero-line--accent {
-    color: var(--accent);
+    white-space: nowrap;
   }
 
   .hero-sub {
-    font-size: clamp(17px, 2vw, 21px);
-    line-height: 1.45;
-    color: var(--ink-strong);
-    max-width: 44ch;
-    margin-top: 24px;
+    font-size: clamp(18px, 1.7vw, 22px);
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--accent-ink);
+    max-width: 36ch;
+    margin-top: 20px;
+    text-wrap: pretty;
   }
 
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: 12px;
     margin-top: 28px;
   }
 
+  .hero-main {
+    background: var(--bg);
+    color: var(--ink-strong);
+  }
+
+  .hero-more {
+    border: 2px solid var(--accent-ink);
+    color: var(--accent-ink);
+    padding-inline: 24px;
+  }
+
+  @media (hover: hover) {
+    .hero-main:hover {
+      background: #1a202a;
+    }
+    .hero-more:hover {
+      background: var(--accent-ink);
+      color: var(--ink-strong);
+    }
+  }
+
   .hero-free {
-    font-size: var(--fs-body);
-    color: var(--ink);
+    font-size: 17px;
+    color: var(--accent-ink);
     margin-top: 18px;
   }
 
-  /* Entrada: el titular se descubre como pintado de izquierda a derecha y la
-   * foto se asienta. Una sola vez, y sin JS el texto ya está visible. */
+  /* La app, apoyada en el borde de abajo y cortada por la diagonal. */
+  .hero-app {
+    --w: clamp(190px, 17.5vw, 290px);
+    position: absolute;
+    right: 3vw;
+    bottom: -40px;
+    width: var(--w);
+  }
+
+  /* Todo en em: escala junto con el teléfono y siempre tapa lo mismo. */
+  .live {
+    position: absolute;
+    top: 3.1em;
+    right: -1.6em;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.5em 0.5em 0.5em 1em;
+    border-radius: 9em;
+    background: #141b26;
+    box-shadow: 0 0.6em 1.6em rgba(0, 0, 0, 0.45);
+    font-size: calc(var(--w) / 15.2);
+    line-height: 1.25;
+    white-space: nowrap;
+    color: var(--ink-variant);
+  }
+
+  .live-dot {
+    width: 0.6em;
+    height: 0.6em;
+    border-radius: 50%;
+    background: #22c55e;
+  }
+
+  .live-info {
+    display: grid;
+    margin-right: 0.3em;
+  }
+
+  .live-top {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font-family: var(--font-label);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-top b {
+    min-width: 3em;
+    font-size: 1.15em;
+    color: #22c55e;
+  }
+
+  .live-top em {
+    padding: 0.05em 0.5em;
+    border-radius: 9em;
+    background: rgba(255, 107, 26, 0.16);
+    font-family: var(--font-body);
+    font-style: normal;
+    font-size: 0.85em;
+    color: var(--accent);
+  }
+
+  .live-top strong {
+    font-size: 0.9em;
+    color: var(--accent);
+  }
+
+  .live-court b {
+    color: var(--accent);
+  }
+
+  .live-pause,
+  .live-stop {
+    display: grid;
+    place-items: center;
+    height: 2.7em;
+    border-radius: 9em;
+  }
+
+  .live-pause {
+    width: 2.7em;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink-strong);
+  }
+
+  .live-pause svg {
+    width: 1.2em;
+  }
+
+  .live-stop {
+    padding-inline: 1em;
+    background: var(--accent);
+    font-family: var(--font-label);
+    font-weight: 800;
+    font-size: 0.75em;
+    height: 3.6em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+  }
+
+  /* Entrada: el naranja barre la pantalla, el titular se pinta y el teléfono
+   * sube. Una sola vez, y sin animaciones todo ya está en su lugar. */
   @media (prefers-reduced-motion: no-preference) {
+    .hero-panel {
+      animation: sweep 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
     .hero-line {
-      animation: paint 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      animation: paint 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
     }
-    .hero-line--accent {
-      animation-delay: 0.18s;
+    .hero-line--2 {
+      animation-delay: 0.3s;
     }
-    .hero-bg {
-      animation: settle 1.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    .hero-phone {
+      animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) 0.35s backwards;
+    }
+    .live {
+      animation: pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.9s backwards;
+    }
+    .live-dot {
+      animation: beat 1.6s ease-in-out infinite;
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
     }
   }
 
@@ -124,27 +319,81 @@ const t = useTranslations(lang);
     }
   }
 
-  @keyframes settle {
+  @keyframes rise {
     from {
-      transform: scale(1.07);
+      transform: translateY(60%);
     }
   }
 
-  @media (max-width: 720px) {
-    .hero-bg {
-      inset: var(--nav-h) 0 auto 0;
-      width: 100%;
-      height: 115vw;
-      max-height: 68%;
-      background-position: 48% 20%;
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateX(18%);
+    }
+  }
+
+  @keyframes beat {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  /* En pantallas medianas la foto queda angosta: el jugador con el
+   * banner de la sesión, sin el teléfono. */
+  @media (max-width: 1100px) {
+    .hero-phone {
+      display: none;
+    }
+    .hero-app {
+      --w: 250px;
+      right: 20px;
+      bottom: calc(var(--slant) + 28px);
+      width: auto;
+    }
+    .live {
+      position: static;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .hero {
+      --photo: 84vw;
+      min-height: 0;
+      padding-top: calc(var(--nav-h) + var(--photo) + 4px);
     }
 
-    .hero-scrim {
-      background: linear-gradient(to bottom, transparent 25%, var(--bg) 58%);
+    .hero-photo {
+      inset: var(--nav-h) 0 auto;
+      height: calc(var(--photo) + 12vw);
+      background-position: 50% 12%;
+    }
+
+    .hero-panel {
+      inset: calc(var(--nav-h) + var(--photo) - 12vw) 0 0;
+      clip-path: polygon(0 14vw, 100% 0, 100% 100%, 0 100%);
+    }
+
+    .hero-app {
+      /* Que el banner entre entero a lo ancho en cualquier celu. */
+      --w: min(55vw, 250px);
+      right: auto;
+      left: var(--gutter);
+      top: calc(var(--nav-h) + var(--photo) - 78px);
+      bottom: auto;
+    }
+
+    .hero-title {
+      font-size: 22.5vw;
     }
 
     .hero-actions .btn {
       flex: 1 1 100%;
+    }
+
+    @keyframes sweep {
+      from {
+        clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+      }
     }
   }
 </style>

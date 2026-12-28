@@ -15,6 +15,7 @@ const links =
     ? [
         { href: '#features', label: t.footer.features },
         { href: '#stats', label: t.footer.stats },
+        { href: '#ligas', label: t.footer.leagues },
         { href: '#descargar', label: t.footer.download },
         { href: url(lang, 'terminos'), label: t.footer.terms },
         { href: url(lang, 'privacidad'), label: t.footer.privacy },
@@ -77,12 +78,14 @@ const links =
 
   @media (max-width: 720px) {
     .footer-links {
-      gap: 12px 24px;
+      gap: 0 24px;
     }
 
     /* Objetivo táctil sin romper el wrap de la fila. */
     .footer-links a {
-      padding-block: 6px;
+      display: flex;
+      align-items: center;
+      min-height: 44px;
     }
   }
 </style>

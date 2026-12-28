@@ -20,7 +20,7 @@ const links =
     ? [
         { href: '#features', label: t.nav.features, active: false },
         { href: '#stats', label: t.nav.stats, active: false },
-        { href: '#descargar', label: t.nav.download, active: false },
+        { href: '#ligas', label: t.nav.leagues, active: false },
       ]
     : [
         { href: home, label: t.nav.home, active: false },
@@ -36,7 +36,7 @@ const cta =
 ---
 
 <nav class="nav" data-nav data-open="false">
-  <div class="nav-inner container">
+  <div class="nav-inner">
     <a href={home} class="nav-brand" aria-label="1of1">
       <Logo size={72} />
     </a>
@@ -44,7 +44,7 @@ const cta =
     <LangSelector current={lang} />
 
     <!-- En desktop es `display:contents`, así que los links y el CTA quedan
-         como hijos directos del flex (idéntico al layout original). En mobile
+         como hijos directos del flex. En mobile
          se convierte en el drawer. -->
     <div class="nav-menu" id="nav-menu">
       <div class="nav-links">
@@ -56,7 +56,7 @@ const cta =
           ))
         }
       </div>
-      <a href={cta.href} class="btn btn--solid btn--tracked nav-cta"><span>{cta.label}</span></a>
+      <a href={cta.href} class="nav-cta">{cta.label}</a>
     </div>
 
     <button
@@ -90,17 +90,22 @@ const cta =
     border-bottom: 1px solid var(--border);
   }
 
+  /* Marca y secciones juntas a la izquierda; idioma y botón a la derecha. El
+   * botón llega al borde de la pantalla, por eso no usa `.container`: el margen
+   * izquierdo se calcula igual para quedar alineado con el contenido. */
   .nav-inner {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: clamp(20px, 3vw, 40px);
     height: var(--nav-h);
+    padding-left: max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter)));
   }
 
   .nav-brand {
     display: flex;
     align-items: center;
-    --logo-size: 72px;
+    min-height: 44px;
+    --logo-size: 88px;
   }
 
   .nav-menu {
@@ -109,20 +114,72 @@ const cta =
 
   .nav-links {
     display: flex;
-    gap: 32px;
+    align-self: stretch;
+    gap: clamp(20px, 2.6vw, 36px);
+    margin-right: auto;
   }
 
   .nav-links a {
-    font-family: var(--font-label);
-    font-weight: 800;
-    font-size: var(--fs-label);
+    position: relative;
+    display: flex;
+    align-items: center;
+    font-family: var(--font-display);
+    font-size: 21px;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--ink);
+    white-space: nowrap;
+    color: var(--ink-strong);
   }
 
   .nav-links a.is-active {
     color: var(--accent);
+  }
+
+  /* Barra de la sección en la que estás, apoyada en el borde del menú. */
+  .nav-links a::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 5px;
+    background: var(--accent);
+    transform: skewX(-20deg) scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .nav-links a.is-active::after {
+    transform: skewX(-20deg) scaleX(1);
+  }
+
+  .nav :global(.lang-selector) {
+    order: 1;
+  }
+
+  .nav-cta {
+    order: 2;
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    padding-inline: clamp(44px, 4.5vw, 72px) clamp(24px, 3.5vw, 56px);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-family: var(--font-display);
+    font-size: 21px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    clip-path: polygon(26px 0, 100% 0, 100% 100%, 0 100%);
+    transition: background 0.2s;
+  }
+
+  /* El corte recorta lo que sale del bloque: el foco va por dentro. */
+  .nav-cta:focus-visible {
+    outline: 3px solid var(--accent-ink);
+    outline-offset: -10px;
+  }
+
+  @media (hover: hover) {
+    .nav-cta:hover {
+      background: var(--accent-hover);
+    }
   }
 
   .nav-toggle {
@@ -131,7 +188,7 @@ const cta =
     justify-content: center;
     width: 44px;
     height: 44px;
-    margin-right: -10px;
+    margin-right: calc(var(--gutter) - 10px);
     background: none;
     border: none;
     color: var(--ink-variant);
@@ -154,9 +211,14 @@ const cta =
     display: inline;
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 960px) {
     .nav-brand {
-      --logo-size: 52px;
+      --logo-size: 60px;
+    }
+
+    .nav :global(.lang-selector) {
+      order: 0;
+      margin-left: auto;
     }
 
     .nav-toggle {
@@ -186,18 +248,27 @@ const cta =
     .nav-links {
       flex-direction: column;
       gap: 0;
+      margin-right: 0;
     }
 
     .nav-links a {
       display: flex;
       align-items: center;
-      min-height: 48px;
+      min-height: 60px;
+      font-size: 28px;
       border-bottom: 1px solid var(--border);
     }
 
+    .nav-links a::after {
+      display: none;
+    }
+
     .nav-cta {
-      margin-top: 16px;
-      align-self: flex-start;
+      justify-content: center;
+      min-height: 60px;
+      margin-top: 20px;
+      font-size: 24px;
+      clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
     }
   }
 </style>
@@ -239,10 +310,36 @@ const cta =
     });
 
     // Si se agranda la ventana con el drawer abierto hay que soltar el scroll,
-    // porque arriba de 720px el drawer deja de existir.
-    const wide = window.matchMedia('(min-width: 721px)');
+    // porque arriba de 960px el drawer deja de existir.
+    const wide = window.matchMedia('(min-width: 961px)');
     wide.addEventListener('change', function (e) {
       if (e.matches) setOpen(false);
     });
+
+    // Marca la sección que se está leyendo (solo en la home, que usa anclas).
+    const anchors = [...nav.querySelectorAll('.nav-links a[href^="#"]')];
+    if (!anchors.length) return;
+    let queued = false;
+    function mark() {
+      queued = false;
+      const line = window.innerHeight * 0.4;
+      anchors.forEach(function (a) {
+        // Se busca acá y no antes: este script corre cuando las secciones
+        // todavía no existen.
+        const section = document.querySelector(a.getAttribute('href'));
+        const r = section && section.getBoundingClientRect();
+        const on = !!r && r.top <= line && r.bottom > line;
+        a.classList.toggle('is-active', on);
+        if (on) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', function () {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(mark);
+      }
+    }, { passive: true });
+    window.addEventListener('load', mark);
   })();
 </script>

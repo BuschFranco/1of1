@@ -40,7 +40,8 @@ const f = useTranslations(lang).features;
   .how {
     position: relative;
     overflow: hidden;
-    padding-top: var(--section-y-lg);
+    /* La portada la pisa con su corte en diagonal. */
+    padding-top: calc(var(--section-y-lg) + var(--slant));
   }
 
   .how :global(.how-court) {

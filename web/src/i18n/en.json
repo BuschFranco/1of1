@@ -2,6 +2,7 @@
   "nav": {
     "features": "Features",
     "stats": "Stats",
+    "leagues": "Leagues",
     "download": "Download",
     "getApp": "GET THE APP",
     "home": "Home",
@@ -13,7 +14,13 @@
     "subtitle": "Find basketball courts near you, log every play session without lifting a finger, and climb a real leaderboard.",
     "cta1": "DOWNLOAD NOW",
     "cta2": "SEE FEATURES",
-    "freeNote": "No subscriptions. No hidden fees. 100% free."
+    "freeNote": "No subscriptions. No hidden fees. 100% free.",
+    "live": {
+      "playing": "Playing at",
+      "pause": "Pause",
+      "stop": "Stop",
+      "liveAlt": "The app with a play session running: the timer, the multiplier and the XP go up on their own while you play at Chacarita de los Colegiales."
+    }
   },
   "features": {
     "title": "How it works",
@@ -37,13 +44,139 @@
   },
   "stats": {
     "title": "MASTER YOUR METRICS",
-    "shotAlt": "1of1 profile: level, XP, games, streak and ranking.",
-    "desc": "Every session gets logged: how many games you played, how many you won and how many points you scored in each. With a watch connected, real effort is added: heart-rate zones, calories and distance.",
-    "list": [
-      "Points per game, best game and win rate",
-      "Heart-rate effort zones and calories with a personal record",
-      "Ranking by week, month, season or all-time"
-    ]
+    "desc": "Your profile adds up everything you have played. Log your games and points when you close each session, and the app shows how you are doing, where your points come from and whether you beat last month.",
+    "level": {
+      "name": "Level 8",
+      "exp": "2,708 XP",
+      "next": "172 XP to go for level 9",
+      "pct": 78
+    },
+    "game": {
+      "title": "Game stats",
+      "recordLabel": "Record, wins and losses",
+      "record": "34-18",
+      "rows": [
+        [
+          "Win rate",
+          "65%"
+        ],
+        [
+          "Best streak",
+          "7 wins"
+        ],
+        [
+          "Average per game",
+          "8.4 points"
+        ],
+        [
+          "Best game",
+          "19 points"
+        ],
+        [
+          "Time on court",
+          "39 h"
+        ],
+        [
+          "Consistency",
+          "2.2 sessions a week"
+        ]
+      ],
+      "pointsTitle": "Where your points come from",
+      "points": [
+        [
+          "Threes",
+          27
+        ],
+        [
+          "Twos",
+          59
+        ],
+        [
+          "Ones",
+          14
+        ]
+      ],
+      "formatTitle": "By format",
+      "formatHead": [
+        "Format",
+        "Games",
+        "Win rate",
+        "Points"
+      ],
+      "formats": [
+        [
+          "3v3",
+          "31",
+          "68%",
+          "8.9"
+        ],
+        [
+          "5v5",
+          "12",
+          "58%",
+          "6.5"
+        ],
+        [
+          "1v1",
+          "9",
+          "67%",
+          "9.2"
+        ]
+      ],
+      "monthTitle": "This month against last",
+      "month": [
+        [
+          "Games",
+          "14",
+          "was 11"
+        ],
+        [
+          "Win rate",
+          "71%",
+          "was 64%"
+        ],
+        [
+          "Points per game",
+          "9.1",
+          "was 8.6"
+        ]
+      ],
+      "up": "went up"
+    },
+    "body": {
+      "title": "Condition",
+      "period": "Your last 30 days, adding up the sessions you played with a watch or band.",
+      "rows": [
+        [
+          "Calories",
+          "4,310",
+          "kcal"
+        ],
+        [
+          "Intensity",
+          "212",
+          "min at high heart rate"
+        ],
+        [
+          "Max heart rate",
+          "184",
+          "bpm"
+        ],
+        [
+          "Steps",
+          "58.4k",
+          ""
+        ],
+        [
+          "Distance",
+          "41.7",
+          "km"
+        ]
+      ],
+      "privacy": "This data never leaves your phone: the app reads it from Health Connect and does not upload it to any server."
+    },
+    "ranking": "You also see where you rank by week, month, season or all-time.",
+    "sample": "The numbers in this section are examples."
   },
   "cta": {
     "title": "The next court is waiting",
@@ -57,6 +190,7 @@
   "footer": {
     "features": "Features",
     "stats": "Stats",
+    "leagues": "Leagues",
     "download": "Download",
     "terms": "Terms",
     "privacy": "Privacy",
@@ -126,10 +260,24 @@
         "body": "Long enough that whoever actually played wins, not whoever had one good week, but short enough that a rematch is always around the corner."
       }
     ],
-    "shotAlt": "A court detail in 1of1: rating and the clan that conquered it this season.",
-    "shotCaption": "Every court shows which clan conquered it this season.",
+    "shotCaption": "This is how every court shows it. Sample data.",
     "keepTitle": "Your progress isn't wiped",
-    "keepBody": "A season resets the competition, not your history: your level, your achievements and your lifetime XP stay for good. You can view your numbers by week, month, season or all time."
+    "keepBody": "A season resets the competition, not your history: your level, your achievements and your lifetime XP stay for good. You can view your numbers by week, month, season or all time.",
+    "ruler": {
+      "title": "Who runs it this season",
+      "rows": [
+        [
+          "Nico Ferrer",
+          "King of the court",
+          "8,814"
+        ],
+        [
+          "[1OF1]",
+          "Clan that conquered it",
+          "21,450"
+        ]
+      ]
+    }
   },
   "wearables": {
     "title": "PLAY WITH YOUR WATCH ON",
@@ -262,5 +410,24 @@
     "contactLabel": "Contact",
     "email": "contacto@buschfranco.com",
     "back": "BACK"
+  },
+  "leagues": {
+    "title": "Follow the leagues",
+    "lead": "When you're not playing, you're watching. Follow the games and news of the basketball you love in the same app.",
+    "items": [
+      [
+        "NBA and WNBA",
+        "Live scores, standings and projections. Open a game and go through it from start to finish, with every player's numbers and team profiles."
+      ],
+      [
+        "Liga Nacional",
+        "News from Argentina's top league, in Spanish, plus a direct link to the official schedule."
+      ],
+      [
+        "3x3",
+        "The latest on the format most played on the street."
+      ]
+    ],
+    "note": "1of1 is not affiliated with these leagues."
   }
 }

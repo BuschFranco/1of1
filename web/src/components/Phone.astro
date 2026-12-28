@@ -15,7 +15,7 @@ const { src, alt, width, height, class: className } = Astro.props;
 <!-- Teléfono sin borde de abajo: está pensado para que lo corte el final de la
      sección, así la captura no necesita mostrar la pantalla entera. -->
 <div class:list={['phone', className]}>
-  <img src={asset(src)} alt={alt} width={width} height={height} decoding="async" />
+  <img src={asset(src)} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
 </div>
 
 <style>

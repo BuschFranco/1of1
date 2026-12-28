@@ -2,6 +2,7 @@
   "nav": {
     "features": "Características",
     "stats": "Estadísticas",
+    "leagues": "Ligas",
     "download": "Descargar",
     "getApp": "OBTENER LA APP",
     "home": "Home",
@@ -13,7 +14,13 @@
     "subtitle": "Encontrá canchas de básquet cerca tuyo, registrá cada sesión de juego sin tocar nada y subí en un ranking real.",
     "cta1": "DESCARGAR AHORA",
     "cta2": "VER CARACTERÍSTICAS",
-    "freeNote": "Sin suscripciones. Sin costos ocultos. 100% gratis."
+    "freeNote": "Sin suscripciones. Sin costos ocultos. 100% gratis.",
+    "live": {
+      "playing": "Jugando en",
+      "pause": "Pausar",
+      "stop": "Detener",
+      "liveAlt": "La app con una sesión de juego en curso: el cronómetro, el multiplicador y la EXP suman solos mientras jugás en Chacarita de los Colegiales."
+    }
   },
   "features": {
     "title": "Cómo funciona",
@@ -37,13 +44,139 @@
   },
   "stats": {
     "title": "DOMINÁ TUS MÉTRICAS",
-    "shotAlt": "Perfil de 1of1: nivel, EXP, partidos, racha y ranking.",
-    "desc": "Cada sesión queda registrada: cuántos partidos jugaste, cuántos ganaste y cuántos puntos hiciste en cada uno. Con un reloj conectado se suma el esfuerzo real: pulso por zonas, calorías y distancia.",
-    "list": [
-      "Puntos por partido, mejor partido y efectividad",
-      "Pulso por zonas de esfuerzo y calorías con récord personal",
-      "Ranking por semana, mes, temporada o total"
-    ]
+    "desc": "Tu perfil junta todo lo que jugaste. Cargás los partidos y los puntos al cerrar cada sesión, y la app te muestra cómo venís, de dónde salen tus puntos y si estás mejor que el mes pasado.",
+    "level": {
+      "name": "Nivel 8",
+      "exp": "2.708 EXP",
+      "next": "Faltan 172 EXP para el nivel 9",
+      "pct": 78
+    },
+    "game": {
+      "title": "Estadísticas de juego",
+      "recordLabel": "Récord, victorias y derrotas",
+      "record": "34-18",
+      "rows": [
+        [
+          "Efectividad",
+          "65%"
+        ],
+        [
+          "Mejor racha",
+          "7 victorias"
+        ],
+        [
+          "Promedio por partido",
+          "8,4 puntos"
+        ],
+        [
+          "Mejor partido",
+          "19 puntos"
+        ],
+        [
+          "Tiempo en cancha",
+          "39 h"
+        ],
+        [
+          "Constancia",
+          "2,2 sesiones por semana"
+        ]
+      ],
+      "pointsTitle": "De dónde vienen tus puntos",
+      "points": [
+        [
+          "De 3",
+          27
+        ],
+        [
+          "De 2",
+          59
+        ],
+        [
+          "De 1",
+          14
+        ]
+      ],
+      "formatTitle": "Por formato",
+      "formatHead": [
+        "Formato",
+        "Partidos",
+        "Efectividad",
+        "Puntos"
+      ],
+      "formats": [
+        [
+          "3v3",
+          "31",
+          "68%",
+          "8,9"
+        ],
+        [
+          "5v5",
+          "12",
+          "58%",
+          "6,5"
+        ],
+        [
+          "1v1",
+          "9",
+          "67%",
+          "9,2"
+        ]
+      ],
+      "monthTitle": "Este mes contra el anterior",
+      "month": [
+        [
+          "Partidos",
+          "14",
+          "antes 11"
+        ],
+        [
+          "Efectividad",
+          "71%",
+          "antes 64%"
+        ],
+        [
+          "Puntos por partido",
+          "9,1",
+          "antes 8,6"
+        ]
+      ],
+      "up": "subió"
+    },
+    "body": {
+      "title": "Estado",
+      "period": "Tus últimos 30 días, sumando las sesiones que jugaste con reloj o banda.",
+      "rows": [
+        [
+          "Calorías",
+          "4.310",
+          "kcal"
+        ],
+        [
+          "Intensidad",
+          "212",
+          "min a pulso alto"
+        ],
+        [
+          "Pulso máximo",
+          "184",
+          "por minuto"
+        ],
+        [
+          "Pasos",
+          "58,4k",
+          ""
+        ],
+        [
+          "Distancia",
+          "41,7",
+          "km"
+        ]
+      ],
+      "privacy": "Estos datos no salen de tu teléfono: la app los lee de Health Connect y no los sube a ningún servidor."
+    },
+    "ranking": "También ves tu lugar en el ranking por semana, mes, temporada o total.",
+    "sample": "Los números de esta sección son de ejemplo."
   },
   "cta": {
     "title": "La próxima cancha te espera",
@@ -57,6 +190,7 @@
   "footer": {
     "features": "Características",
     "stats": "Estadísticas",
+    "leagues": "Ligas",
     "download": "Descargar",
     "terms": "Términos",
     "privacy": "Privacidad",
@@ -126,10 +260,24 @@
         "body": "Alcanza para que gane el que jugó de verdad y no el que tuvo una buena semana, pero es lo bastante corto para que siempre haya una revancha cerca."
       }
     ],
-    "shotAlt": "Detalle de una cancha en 1of1: rating y el clan que la conquistó esta temporada.",
-    "shotCaption": "Cada cancha muestra qué clan la conquistó esta temporada.",
+    "shotCaption": "Así lo ves en cada cancha. Los datos son de ejemplo.",
     "keepTitle": "Tu progreso no se borra",
-    "keepBody": "La temporada reinicia la competencia, no tu historia: tu nivel, tus logros y tu EXP acumulada quedan para siempre. Podés mirar tus números por semana, mes, temporada o total."
+    "keepBody": "La temporada reinicia la competencia, no tu historia: tu nivel, tus logros y tu EXP acumulada quedan para siempre. Podés mirar tus números por semana, mes, temporada o total.",
+    "ruler": {
+      "title": "Quién manda esta temporada",
+      "rows": [
+        [
+          "Nico Ferrer",
+          "Rey de la cancha",
+          "8.814"
+        ],
+        [
+          "[1OF1]",
+          "Clan que la conquistó",
+          "21.450"
+        ]
+      ]
+    }
   },
   "wearables": {
     "title": "JUGÁ CON TU RELOJ PUESTO",
@@ -262,5 +410,24 @@
     "contactLabel": "Contacto",
     "email": "contacto@buschfranco.com",
     "back": "VOLVER"
+  },
+  "leagues": {
+    "title": "Seguí las ligas",
+    "lead": "Cuando no estás jugando, estás mirando. En la misma app seguís los partidos y las noticias del básquet que te gusta.",
+    "items": [
+      [
+        "NBA y WNBA",
+        "Resultados en vivo, posiciones y pronósticos. Abrís un partido y lo recorrés de principio a fin, con los números de cada jugador y los perfiles de los equipos."
+      ],
+      [
+        "Liga Nacional",
+        "Las noticias de la liga, en español, y el acceso directo al fixture oficial."
+      ],
+      [
+        "3x3",
+        "Las novedades del formato que más se juega en la calle."
+      ]
+    ],
+    "note": "1of1 no está afiliada a estas ligas."
   }
 }

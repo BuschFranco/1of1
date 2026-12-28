@@ -1,67 +1,341 @@
 ---
 import { useTranslations } from '../../i18n';
-import { asset, type Lang } from '../../lib/urls';
+import { type Lang } from '../../lib/urls';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
-const t = useTranslations(lang);
-const s = t.stats;
+const s = useTranslations(lang).stats;
+const g = s.game;
+const b = s.body;
 ---
 
+<!-- El perfil de la app: nivel, "Estadísticas de juego" y "Estado", con los
+     mismos datos que muestra profile_screen.dart. Va en HTML y no en captura
+     para que se lea en el celu y se traduzca, y con números INVENTADOS: los de
+     "Estado" son datos de salud, nunca poner los de una persona real. -->
 <section id="stats" class="section section--low">
-  <div class="container stats">
-    <div>
-      <h2 class="h2 h2--xl">{s.title}</h2>
-      <p class="lead stats-lead">{s.desc}</p>
-      <ul class="stats-list">
-        {s.list.map((item: string) => <li>{item}</li>)}
-      </ul>
+  <div class="container">
+    <h2 class="h2 h2--xl">{s.title}</h2>
+    <p class="lead stats-lead">{s.desc}</p>
+
+    <div class="level">
+      <p class="level-top"><strong>{s.level.name}</strong><span>{s.level.exp}</span></p>
+      <div class="level-bar" aria-hidden="true"><i style={`width:${s.level.pct}%`}></i></div>
+      <p class="note">{s.level.next}</p>
     </div>
 
-    <!-- Captura REAL de la app (perfil). Recortada a propósito para que no
-         salga el nombre, el handle ni la ciudad: si se reemplaza, que siga
-         sin datos personales. -->
-    <img src={asset('app-perfil.png')} alt={s.shotAlt} width="986" height="895" loading="lazy" decoding="async" />
+    <div class="sheet">
+      <div>
+        <h3 class="h3 h3--lg">{g.title}</h3>
+        <div class="summary">
+          <p class="record"><strong>{g.record}</strong><span class="note">{g.recordLabel}</span></p>
+          <dl class="lines">
+            {g.rows.map(([k, v]: string[]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        </div>
+
+        <h4>{g.pointsTitle}</h4>
+        <div class="points" aria-hidden="true">
+          {g.points.map(([, v]: [string, number]) => <i style={`flex:${v}`}></i>)}
+        </div>
+        <ul class="legend">
+          {g.points.map(([k, v]: [string, number]) => <li>{k} <strong>{v}%</strong></li>)}
+        </ul>
+
+        <div class="pair">
+          <div>
+            <h4 id="stats-formato">{g.formatTitle}</h4>
+            <table aria-labelledby="stats-formato">
+              <thead><tr>{g.formatHead.map((h: string) => <th scope="col">{h}</th>)}</tr></thead>
+              <tbody>
+                {g.formats.map(([f, ...r]: string[]) => (
+                  <tr><th scope="row">{f}</th>{r.map((c) => <td>{c}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h4>{g.monthTitle}</h4>
+            <dl class="lines">
+              {g.month.map(([k, v, old]: string[]) => (
+                <div>
+                  <dt>{k} <small>{old}</small></dt>
+                  <dd>
+                    {v}
+                    <svg viewBox="0 0 12 12" width="13" height="13" role="img" aria-label={g.up}>
+                      <path d="M6 11V2M2 6l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" />
+                    </svg>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="state">
+        <h3 class="h3 h3--lg">{b.title}</h3>
+        <p class="body">{b.period}</p>
+        <dl class="lines lines--big">
+          {b.rows.map(([k, v, u]: string[]) => (
+            <div><dt>{k}</dt><dd>{v}{u && <small> {u}</small>}</dd></div>
+          ))}
+        </dl>
+        <p class="note">{b.privacy}</p>
+      </div>
+    </div>
+
+    <p class="body">{s.ranking}</p>
+    <p class="note sample">{s.sample}</p>
   </div>
 </section>
 
 <style>
-  .stats {
-    display: grid;
-    grid-template-columns: 6fr 5fr;
-    gap: clamp(32px, 6vw, 72px);
-    align-items: center;
-  }
-
-  .stats img {
-    width: 100%;
-    height: auto;
-  }
-
   .stats-lead {
     margin-top: 16px;
   }
 
-  .stats-list {
-    margin-top: 28px;
+  .note {
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-muted);
   }
 
-  .stats-list li {
-    padding-block: 16px;
-    border-top: 1px solid var(--border);
+  .level {
+    margin-top: 44px;
+  }
+
+  .level-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--accent);
+  }
+
+  .level-top strong {
     font-family: var(--font-display);
-    font-size: clamp(22px, 2.6vw, 32px);
-    line-height: 1.25;
-    text-transform: uppercase;
-    text-wrap: balance;
+    font-weight: 400;
+    font-size: var(--fs-h3);
     color: var(--ink-strong);
   }
 
-  @media (max-width: 900px) {
-    .stats {
+  .level-bar {
+    height: 12px;
+    margin-block: 10px;
+    background: var(--border);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+
+  .level-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+
+  .sheet {
+    display: grid;
+    grid-template-columns: 8fr 4fr;
+    gap: clamp(40px, 6vw, 80px);
+    margin-block: 56px 40px;
+  }
+
+  .summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: clamp(24px, 4vw, 48px);
+    align-items: center;
+    margin-top: 16px;
+  }
+
+  .record strong {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(72px, 9.5vw, 128px);
+    line-height: 1.1;
+    white-space: nowrap;
+    color: var(--ink-strong);
+  }
+
+  h4 {
+    margin: 40px 0 12px;
+    font-size: 18px;
+    line-height: 1.3;
+    color: var(--ink-strong);
+  }
+
+  /* Renglones "dato ........ valor", como la planilla de un partido. */
+  .lines > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding-block: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .lines > div:first-child {
+    border-top: 0;
+  }
+
+  dt {
+    font-size: 17px;
+    color: var(--ink-variant);
+  }
+
+  dd {
+    font-size: 18px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-strong);
+  }
+
+  small {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  dt small {
+    margin-left: 6px;
+  }
+
+  dd svg {
+    display: inline;
+    margin-left: 4px;
+    color: #22c55e;
+  }
+
+  .points {
+    display: flex;
+    gap: 3px;
+    height: 20px;
+  }
+
+  /* Mismos colores que la app para los puntos de 3, 2 y 1. */
+  .points i:nth-child(1),
+  .legend li:nth-child(1)::before {
+    background: #3b82f6;
+  }
+
+  .points i:nth-child(2),
+  .legend li:nth-child(2)::before {
+    background: #a855f7;
+  }
+
+  .points i:nth-child(3),
+  .legend li:nth-child(3)::before {
+    background: #eab308;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin-top: 12px;
+    font-size: 17px;
+    color: var(--ink-variant);
+  }
+
+  .legend li::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+  }
+
+  .legend strong {
+    color: var(--ink-strong);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(24px, 4vw, 48px);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  th,
+  td {
+    padding-block: 10px;
+    text-align: right;
+  }
+
+  th:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    padding-top: 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  tbody tr {
+    border-top: 1px solid var(--border);
+  }
+
+  tbody th {
+    color: var(--ink-strong);
+  }
+
+  tbody tr:first-child th {
+    color: var(--accent);
+  }
+
+  .state .body {
+    margin-top: 8px;
+  }
+
+  .state .lines {
+    margin-block: 12px 16px;
+  }
+
+  .lines--big dd {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 32px;
+    line-height: 1.25;
+  }
+
+  .lines--big small {
+    font-family: var(--font-body);
+    font-size: 15px;
+  }
+
+  .sample {
+    margin-top: 4px;
+  }
+
+  @media (max-width: 1000px) {
+    .sheet {
       grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .summary,
+    .pair {
+      grid-template-columns: 1fr;
+    }
+
+    .pair {
+      gap: 0;
     }
   }
 </style>

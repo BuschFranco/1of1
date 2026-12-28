@@ -67,6 +67,12 @@ button {
   outline-offset: 3px;
 }
 
+/* Sobre naranja el blanco no se distingue. */
+.slab :focus-visible,
+.hero-copy :focus-visible {
+  outline-color: var(--accent-ink);
+}
+
 .material-symbols-outlined {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
@@ -123,18 +129,6 @@ button {
 .slab--last {
   margin-bottom: 0;
   clip-path: polygon(0 var(--slant), 100% 0, 100% 100%, 0 100%);
-}
-
-.shot img {
-  width: 100%;
-  height: auto;
-  border-radius: 16px;
-}
-
-.shot figcaption {
-  margin-top: 12px;
-  font-size: var(--fs-label);
-  color: var(--ink-muted);
 }
 
 /* Lista de puntos separados por una línea, sin tarjetas ni íconos. */
@@ -230,11 +224,6 @@ button {
   transform: skewX(8deg);
 }
 
-/* Solo los botones del nav llevaban tracking; el resto no. */
-.btn--tracked {
-  letter-spacing: 0.1em;
-}
-
 .btn:active {
   transform: skewX(-8deg) scale(0.95);
 }
@@ -247,12 +236,6 @@ button {
 .btn--lg {
   padding: 20px 40px;
   font-size: var(--fs-lead);
-}
-
-.btn--ghost-white {
-  background: transparent;
-  color: var(--ink-strong);
-  border: 2px solid var(--ink-strong);
 }
 
 .btn--store {
@@ -274,10 +257,6 @@ button {
 @media (hover: hover) {
   .btn--solid:hover {
     background: var(--accent-hover);
-  }
-  .btn--ghost-white:hover {
-    background: var(--ink-strong);
-    color: var(--bg);
   }
   .nav-link:hover {
     color: var(--accent);

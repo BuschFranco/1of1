@@ -6,9 +6,9 @@ const { current = 'es' } = Astro.props;
 ---
 
 <div class="lang-selector" data-base={import.meta.env.BASE_URL}>
-  <button class={`lang-btn ${current === 'es' ? 'active' : ''}`} data-lang="es">ES</button>
-  <span class="lang-divider">/</span>
-  <button class={`lang-btn ${current === 'en' ? 'active' : ''}`} data-lang="en">EN</button>
+  <button class={`lang-btn ${current === 'es' ? 'active' : ''}`} data-lang="es" aria-label="Español" aria-pressed={current === 'es' ? 'true' : 'false'}>ES</button>
+  <span class="lang-divider" aria-hidden="true">/</span>
+  <button class={`lang-btn ${current === 'en' ? 'active' : ''}`} data-lang="en" aria-label="English" aria-pressed={current === 'en' ? 'true' : 'false'}>EN</button>
 </div>
 
 <script is:inline>
@@ -35,7 +35,6 @@ const { current = 'es' } = Astro.props;
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-left: 16px;
   }
   .lang-btn {
     background: none;
@@ -63,13 +62,10 @@ const { current = 'es' } = Astro.props;
     font-size: var(--fs-micro);
   }
 
-  @media (max-width: 720px) {
-    .lang-selector {
-      margin-left: 8px;
-    }
+  @media (max-width: 960px) {
     /* Objetivo táctil de 44px sin agrandar el texto. */
     .lang-btn {
-      min-width: 34px;
+      min-width: 44px;
       min-height: 44px;
     }
   }
