@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
-import 'app_chip.dart';
+import 'pill_bar.dart';
 
 /// Sexo y peso, opcionales. Los comparten el alta (pantalla del handle) y el
 /// lápiz del perfil. Se usan solo para estimar calorías desde el pulso del
@@ -56,14 +56,14 @@ class BodyFields extends StatelessWidget {
       children: [
         Text('Sexo',
             style: AppText.grotesk(
-                size: 12, weight: FontWeight.w700, color: AppColors.white(0.6))),
+                size: 14, weight: FontWeight.w700, color: AppColors.white(0.8))),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final (value, label) in _options)
-              AppChip(
+              Pill(
                 label: label,
                 active: sex == value,
                 // Tocar el elegido lo deselecciona (vuelve a "sin especificar").
@@ -74,14 +74,13 @@ class BodyFields extends StatelessWidget {
         const SizedBox(height: 14),
         Text('Peso',
             style: AppText.grotesk(
-                size: 12, weight: FontWeight.w700, color: AppColors.white(0.6))),
+                size: 14, weight: FontWeight.w700, color: AppColors.white(0.8))),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: AppColors.bgElev,
+            color: AppColors.white(0.08),
             borderRadius: BorderRadius.circular(AppShape.rBtn),
-            border: Border.all(color: AppColors.white(0.25), width: 1.5),
           ),
           child: Row(
             children: [
@@ -94,12 +93,12 @@ class BodyFields extends StatelessWidget {
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                     LengthLimitingTextInputFormatter(5),
                   ],
-                  style: AppText.grotesk(size: 14),
+                  style: AppText.grotesk(size: 15),
                   cursorColor: AppColors.accent,
                   decoration: InputDecoration(
                     hintText: 'Ej: 75',
                     hintStyle:
-                        AppText.grotesk(size: 14, color: AppColors.white(0.35)),
+                        AppText.grotesk(size: 14, color: AppColors.white(0.65)),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -108,7 +107,7 @@ class BodyFields extends StatelessWidget {
               ),
               Text('kg',
                   style: AppText.grotesk(
-                      size: 13, color: AppColors.white(0.5))),
+                      size: 13, color: AppColors.white(0.65))),
             ],
           ),
         ),

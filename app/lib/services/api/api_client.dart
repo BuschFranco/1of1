@@ -323,6 +323,16 @@ class ApiClient {
         'friendEmail': friendEmail,
       }));
 
+  /// Link firmado para el QR de amistad.
+  Future<Map<String, dynamic>> friendInvite() =>
+      _map(_send('GET', '/friends/invite'));
+
+  Future<Map<String, dynamic>> friendInviteInfo(String token) =>
+      _map(_send('GET', '/friends/invite/${Uri.encodeComponent(token)}'));
+
+  Future<Map<String, dynamic>> acceptFriendInvite(String token) =>
+      _map(_send('POST', '/friends/invite/accept', body: {'token': token}));
+
   Future<void> removeFriend(String pageId) =>
       _send('DELETE', '/friends/$pageId');
 
@@ -510,8 +520,13 @@ class ApiClient {
       _send('DELETE', '/sync/sessions/$endedAtMs');
 
   /// Mis sesiones respaldadas, más nuevas primero: `{sessions: [{endedAtMs, data}]}`.
-  Future<Map<String, dynamic>> mySyncedSessions({int limit = 100}) =>
-      _map(_send('GET', '/sync/sessions', query: {'limit': '$limit'}));
+  /// El servidor da hasta 200 por pedido; [before] (epoch ms) trae las anteriores.
+  Future<Map<String, dynamic>> mySyncedSessions(
+          {int limit = 100, int? before}) =>
+      _map(_send('GET', '/sync/sessions', query: {
+        'limit': '$limit',
+        if (before != null) 'before': '$before',
+      }));
 
   /// Mis listas respaldadas (`streak_history`, `favorites`, `blocked`). Un `kind`
   /// AUSENTE significa que nunca se sincronizó; uno vacío, que se vació.

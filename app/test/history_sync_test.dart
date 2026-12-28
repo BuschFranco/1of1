@@ -163,6 +163,44 @@ void main() {
     });
   });
 
+  group('fetchBackedUpSessions', () {
+    // Servidor de mentira: [total] sesiones, más nuevas primero.
+    Future<Map<String, dynamic>> Function(int, int?) server(
+            int total, List<int> asked) =>
+        (limit, before) async {
+          asked.add(limit);
+          return {
+            'sessions': [
+              for (var ms = total; ms > 0; ms--)
+                if (before == null || ms < before)
+                  {'endedAtMs': ms, 'data': <String, dynamic>{}}
+            ].take(limit).toList()
+          };
+        };
+
+    test('junta varias páginas sin repetir y respeta el tope', () async {
+      final asked = <int>[];
+      final out = await fetchBackedUpSessions(server(700, asked), cap: 500);
+      expect(asked, [200, 200, 100]);
+      expect(out.map((s) => s.endedAtMillis).toSet().length, 500);
+      expect(out.last.endedAtMillis, 201);
+    });
+
+    test('para cuando no hay más', () async {
+      final asked = <int>[];
+      expect((await fetchBackedUpSessions(server(250, asked))).length, 250);
+      expect(asked, [200, 200]);
+      expect(await fetchBackedUpSessions(server(0, [])), isEmpty);
+    });
+
+    test('si falla una página, falla todo (se reintenta)', () {
+      expect(
+          fetchBackedUpSessions((l, b) async =>
+              b == null ? await server(700, [])(l, b) : throw Exception('red')),
+          throwsException);
+    });
+  });
+
   group('mergeStreakHistory', () {
     test('unión por fecha, más nueva primero, sin duplicar', () {
       final out = mergeStreakHistory(

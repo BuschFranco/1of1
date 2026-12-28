@@ -20,6 +20,7 @@ import 'services/blocked_provider.dart';
 import 'services/court_rating_service.dart';
 import 'services/courts_provider.dart';
 import 'services/favorites_provider.dart';
+import 'services/friend_invite_link.dart';
 import 'services/geofence_service.dart';
 import 'services/location_service.dart';
 import 'services/notifications_service.dart';
@@ -69,6 +70,9 @@ void main() async {
   if (defaultTargetPlatform == TargetPlatform.android) {
     unawaited(AndroidAlarmManager.initialize());
   }
+
+  // Links del QR de amistad (los abre la cámara del celu).
+  listenFriendInvites();
 
   // El schema de la BD lo asegura el BACKEND al arrancar (ProfilesService.
   // onModuleInit): la app ya no toca Notion ni conoce su token.

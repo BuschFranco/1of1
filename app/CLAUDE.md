@@ -117,7 +117,8 @@ Postgres (Supabase) ◀─Prisma─▶ backend/ (NestJS, JWT) ◀─HTTP─▶ A
 | `profiles_provider.dart` | Perfiles públicos (amigos, presencia) — `GET /profiles`. |
 | `court_rating_service.dart` | Reseñas: rating con cache + `listReviews/createReview/deleteReview`. |
 | `favorites_provider.dart` | Favoritos (local). |
-| `friends_service.dart` | Amistades (`/friends`) y búsqueda por handle (`/profiles/by-handle`). |
+| `friends_service.dart` | Amistades (`/friends`), búsqueda por handle (`/profiles/by-handle`) e invitación por QR. |
+| `friend_invite_link.dart` | Link `/amigo/<código>` que abre la cámara del celu al escanear un QR de amistad. |
 | `pickups_provider.dart` | Pickups (`/pickups` CRUD + join por código + chats). |
 | `play_session_service.dart` | **Núcleo**: detección de partido (GPS/dwell), cronómetro, puntos, logros, historial, notificaciones. |
 | `session_alarms.dart` | Arranque/cierre automático del partido en background (AlarmManager, isolates). |
@@ -138,6 +139,8 @@ Postgres (Supabase) ◀─Prisma─▶ backend/ (NestJS, JWT) ◀─HTTP─▶ A
 | `pickup_schedule_picker.dart` | `pickPickupDateTime()`: fecha + horarios válidos de la cancha. Lo comparten crear pickup y reprogramarlo desde el chat. |
 | `pressable_widget.dart` | Scale-down al presionar. Envolvé con esto, no con `GestureDetector` pelado. |
 | `section_title.dart` | Título de sección, con acción opcional a la derecha. |
+| `pill_bar.dart` | `PillBar`: fila deslizable de píldoras para elegir una opción; `Pill`, una suelta. |
+| `friend_qr_sheet.dart` | Hoja con el QR para que otro te agregue. |
 | `court_lines.dart` | Líneas de cancha a escala y corte en diagonal (ver §5.1). |
 | `court_credit.dart` | "Compartida por…": quién sumó la cancha. |
 | `pickup_court_board.dart` | Pizarra con el formato del pickup sobre la cancha. |
@@ -359,6 +362,23 @@ Toda acción importante nueva lleva su evento vía `AnalyticsService.event(...)`
 completó** y **sin datos personales** en los parámetros. Lista de eventos,
 reglas y cómo probarlos: [`docs/analytics.md`](docs/analytics.md).
 
+### Amigos por QR
+
+La app solo **muestra** el QR; lo escanea la cámara del celu del otro (sin
+permiso de cámara, decisión de producto). El QR es un link
+`https://api.buschfranco.com/amigo/<código>`, firmado por el backend y válido 10
+minutos: al aceptarlo quedan amigos **los dos**. La firma no es opcional: sin
+ella cualquiera podría meterse en la lista de otro y ver dónde juega.
+
+- Con la app instalada Android la abre directo (App Links). Sin la app, el
+  backend redirige a Play Store; después de instalarla hay que escanear de nuevo.
+- Android lo permite solo si la firma instalada está en `APP_CERTS`
+  (`backend/src/friends/friends.module.ts`). Van dos: la clave de subida y la de
+  **Play App Signing**. Si falta la segunda, a quien bajó la app de Play el QR lo
+  manda a la tienda en vez de abrirla.
+- `MainShell` consume `pendingFriendInvite` cuando terminó el primer ingreso y
+  siempre pide confirmación.
+
 ### Notificaciones a OTROS usuarios: no hay push
 
 **No existe canal server→cliente** (nada de FCM; `notifications_service.dart` es
@@ -518,8 +538,9 @@ El branding está centralizado. Seguí este checklist en orden.
       son los tokens cálidos del sitio, para una pasada futura. La jerarquía
       secundaria de la app se sigue expresando con `AppColors.white(op)`.
   - **Lenguaje visual** (dic 2026, el mismo que la web). Aplicado en mapa,
-    filtros, lista y detalle de canchas, Crear y crear pickup; las pantallas que
-    faltan todavía tienen restos del anterior.
+    filtros, lista y detalle de canchas, Crear, crear pickup y Perfil (con Amigos,
+    Crew, notificaciones, gráficos, detalle de sesión y sus hojas); las pantallas
+    que faltan (ingreso, chat de pickup, Social) todavía tienen restos del anterior.
     - Titulares en Anton (`displayTitle`), grandes y **sin halo ni sombra**. Sin
       etiqueta chica arriba del título.
     - Texto normal en minúscula: nada de MAYÚSCULAS espaciadas en rótulos. Mínimo
@@ -627,11 +648,13 @@ Si lo hacés, cambiá **de forma consistente**:
   reloj no manda calorías, se estiman desde su pulso (Keytel) con el peso y el
   sexo del usuario, que son opcionales y se guardan SOLO en el celu
   (`Session.setBody`).
-- **La salud del perfil ("Estado") son los últimos 30 días**, no un total
-  histórico (`data/health_summary.dart`). Como no se respalda, un total cambiaría
-  de sentido al reinstalar. Al conectar Salud o restaurar el historial,
-  `_backfillHealth` la vuelve a leer de Health Connect usando el horario de cada
-  sesión; 30 días es el tope que da Android.
+- **Las estadísticas del perfil son por mes** (`data/stats_period.dart`): por
+  defecto el mes en curso, y `PillBar` deja ver el total o un mes anterior.
+  El mismo período manda en "Estadísticas de juego" y en "Estado". Salen del
+  historial local (hasta 500 sesiones, `kMaxLocalSessions`). La salud no se respalda: al conectar
+  Salud o restaurar el historial, `_backfillHealth` la vuelve a leer de Health
+  Connect usando el horario de cada sesión, pero 30 días es el tope que da
+  Android; los meses más viejos quedan sin "Estado" tras reinstalar.
 - **Datos por usuario:** cualquier estado local nuevo debe ir namespaced por
   `userKey` (patrón `base::$userKey`) para no filtrarse entre cuentas. Al cerrar
   sesión, limpialo (`resetForLogout` / `clearForLogout`).

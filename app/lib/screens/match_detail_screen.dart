@@ -92,7 +92,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               children: [
                 // AppBar custom.
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   child: Row(
                     children: [
                       PressableWidget(
@@ -105,8 +105,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       ),
                       const Spacer(),
                       Text('Resumen',
-                          style: AppText.grotesk(
-                              size: 14, weight: FontWeight.w600, color: AppColors.white(0.6))),
+                          style: AppText.archivo(
+                              size: 16, weight: FontWeight.w800)),
                       const Spacer(),
                       // Qué se muestra de este partido (y de la imagen que se
                       // comparte). Ocupa el hueco que balanceaba el título.
@@ -125,7 +125,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 // Contenido scrollable.
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     child: Column(
                       children: [
                         const SizedBox(height: 4),
@@ -141,7 +141,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                           _resultOnlyBanner(color, label, s),
                         if (!hidden.contains(MatchSection.ubicacion) ||
                             !hidden.contains(MatchSection.resultado))
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 28),
                         // La sesión: EXP, duración, fecha, hora y formato en una
                         // planilla. La EXP nunca se oculta: garantiza que el
                         // resumen no quede vacío.
@@ -149,7 +149,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                         // Desglose de la sesión (varios partidos).
                         if (s.isMultiGame &&
                             !hidden.contains(MatchSection.desglose)) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 28),
                           _sessionBreakdown(s),
                         ],
                         // Lo que anotó el usuario (total + desglose 3PT/2PT/TL).
@@ -157,7 +157,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                             !(hidden.contains(MatchSection.puntuacion) &&
                                 hidden.contains(
                                     MatchSection.desglosePuntos))) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 28),
                           _userStatsSection(
                             s,
                             verTotal:
@@ -172,7 +172,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                         if (s.hasHealth &&
                             !s.healthPending &&
                             !hidden.contains(MatchSection.salud)) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 28),
                           _healthStrip(s),
                         ],
                         // Estado de la sincronización: "procesando" mientras el
@@ -202,7 +202,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 // Botones inferiores.
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                      24, 0, 24, 16 + MediaQuery.of(context).viewPadding.bottom),
+                      20, 8, 20, 12 + MediaQuery.of(context).viewPadding.bottom),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -265,14 +265,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Container(width: 5, height: 26, color: color),
-                  const SizedBox(width: 10),
                   Text(label,
                       style: AppText.display(
-                          size: 26,
-                          weight: FontWeight.w900,
+                          size: 28,
                           color: color,
-                          letterSpacing: 0.2,
                           shadows: _kSoftShadow)),
                   if (_scoreLabel(s).isNotEmpty) ...[
                     const SizedBox(width: 12),
@@ -323,34 +319,20 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   /// Resultado sin la foto de la cancha, para cuando ocultó la ubicación pero no
   /// el resultado (que normalmente vive dentro del hero).
   Widget _resultOnlyBanner(Color color, String label, PlaySession s) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-        border: Border.all(color: AppColors.line, width: 1),
-      ),
-      child: Row(
-        children: [
-          Container(width: 4, height: 14, color: color),
-          const SizedBox(width: 8),
-          Text(label,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(label, style: AppText.display(size: 36, color: color)),
+        if (_scoreLabel(s).isNotEmpty) ...[
+          const SizedBox(width: 12),
+          Text(_scoreLabel(s),
               style: AppText.archivo(
-                  size: 12,
-                  weight: FontWeight.w900,
-                  color: color,
-                  letterSpacing: 0.2)),
-          if (_scoreLabel(s).isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Text(_scoreLabel(s),
-                style: AppText.archivo(
-                    size: 12,
-                    weight: FontWeight.w700,
-                    color: AppColors.white(0.55))),
-          ],
+                  size: 20,
+                  weight: FontWeight.w800,
+                  color: AppColors.white(0.8))),
         ],
-      ),
+      ],
     );
   }
 
@@ -362,9 +344,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   /// animación eterna girando sobre algo que no está pasando.
   Widget _healthPendingNotice(PlaySession s) {
     final leyendo = context.watch<PlaySessionService>().isRefreshingHealth(s);
-    // Sin caja tintada: barra de acento a la izquierda (el mismo recurso que las
-    // opciones de resultado), titular en Anton y una linea fina que se convierte
-    // en barra de progreso solo mientras se esta leyendo de verdad.
+    // Sin caja: título y una línea fina que se convierte en barra de progreso
+    // solo mientras se está leyendo de verdad.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -374,8 +355,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(width: 3, height: 36, color: AppColors.accent),
-              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,7 +363,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                         style: AppText.archivo(
                           size: 18,
                           weight: FontWeight.w800,
-                          color: AppColors.accent,
                           height: 1.1,
                         )),
                     const SizedBox(height: 7),
@@ -392,8 +370,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       'Sincroniza sus datos después de la sesión. '
                       'Volvé a entrar y van a estar acá.',
                       style: AppText.grotesk(
-                          size: 11.5,
-                          color: AppColors.white(0.45),
+                          size: 15,
+                          color: AppColors.white(0.75),
                           height: 1.4),
                     ),
                     const SizedBox(height: 5),
@@ -405,8 +383,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       'Puede tardar un rato: algunos relojes vuelcan los datos '
                       'recién al cargarlos o al abrir su app.',
                       style: AppText.grotesk(
-                          size: 11,
-                          color: AppColors.white(0.32),
+                          size: 14,
+                          color: AppColors.white(0.65),
                           height: 1.4),
                     ),
                   ],
@@ -442,7 +420,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return PressableWidget(
       onTap: () => _showHealthDiagnose(s),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
             Icon(Icons.help_outline, size: 16, color: AppColors.white(0.4)),
@@ -450,7 +428,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             Expanded(
               child: Text(label,
                   style: AppText.grotesk(
-                      size: 12.5, color: AppColors.white(0.6))),
+                      size: 15, color: AppColors.white(0.75))),
             ),
             Icon(Icons.chevron_right, size: 18, color: AppColors.white(0.3)),
           ],
@@ -474,7 +452,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             style: AppText.archivo(size: 18, weight: FontWeight.w800)),
         content: SingleChildScrollView(
           child: Text(report,
-              style: AppText.grotesk(size: 12, color: AppColors.white(0.8))),
+              style: AppText.grotesk(size: 13, color: AppColors.white(0.8))),
         ),
         actions: [
           TextButton(
@@ -494,54 +472,44 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     // El entrenamiento NO va en la misma fila que partidos/victorias: parecía
     // uno más de los partidos y la puntuación se leía como si lo incluyera.
     final items = <(String, String)>[
-      if (s.gamesPlayed > 0) ('PARTIDOS', '${s.gamesPlayed}'),
-      if (s.gamesPlayed > 0) ('VICTORIAS', '${s.winsCount}'),
+      if (s.gamesPlayed > 0) ('Partidos', '${s.gamesPlayed}'),
+      if (s.gamesPlayed > 0) ('Victorias', '${s.winsCount}'),
     ];
     final trainings = s.trainingsDone;
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-        border: Border.all(color: AppColors.line, width: 1),
-      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (items.isNotEmpty)
             Row(
               children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) _vDivider(),
-                  Expanded(child: _inlineStat(items[i].$1, items[i].$2)),
-                ],
+                for (final it in items)
+                  Expanded(child: _inlineStat(it.$1, it.$2)),
               ],
             ),
           // Puntos partido por partido (solo si los cargó).
           if (s.hasGamePoints) ...[
             const SizedBox(height: 14),
-            Container(height: 1, color: AppColors.white(0.08)),
-            const SizedBox(height: 12),
             Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 10,
+              spacing: 8,
               runSpacing: 8,
               children: [
                 for (var i = 0; i < s.gamePoints!.length; i++)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
+                        horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: AppColors.white(0.05),
+                      color: AppColors.white(0.08),
                       borderRadius: BorderRadius.circular(AppShape.rChip),
                     ),
                     child: Text(
                       'P${i + 1}  ${s.gamePoints![i]}'
                       '${(s.gameFormats?.length ?? 0) > i ? '  ·  ${s.gameFormats![i]}v${s.gameFormats![i]}' : ''}',
                       style: AppText.grotesk(
-                          size: 12,
+                          size: 14,
                           weight: FontWeight.w700,
-                          color: AppColors.white(0.75)),
+                          color: AppColors.white(0.85)),
                     ),
                   ),
               ],
@@ -550,32 +518,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           // Entrenamientos: debajo de los partidos, aclarando que no suman.
           if (trainings > 0) ...[
             if (items.isNotEmpty) const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: AppColors.white(0.05),
-                borderRadius: BorderRadius.circular(AppShape.rChip),
-                border: Border.all(color: AppColors.white(0.12)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.fitness_center,
-                      size: 14, color: AppColors.white(0.6)),
-                  const SizedBox(width: 8),
-                  Text(
-                      '+ $trainings ${trainings == 1 ? 'entrenamiento' : 'entrenamientos'}',
-                      style: AppText.grotesk(
-                          size: 12.5,
-                          weight: FontWeight.w700,
-                          color: AppColors.white(0.85))),
-                  Text(
-                      '  ·  no ${trainings == 1 ? 'suma' : 'suman'} puntos',
-                      style: AppText.grotesk(
-                          size: 12.5, color: AppColors.white(0.5))),
-                ],
-              ),
-            ),
+            Text(
+                'Y $trainings ${trainings == 1 ? 'entrenamiento, que no suma' : 'entrenamientos, que no suman'} puntos',
+                style:
+                    AppText.grotesk(size: 14, color: AppColors.white(0.7))),
           ],
         ],
       ),
@@ -614,22 +560,20 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           const SizedBox(width: 5),
           Text('EXP',
               style: AppText.grotesk(
-                  size: 12,
-                  weight: FontWeight.w600,
-                  color: AppColors.white(0.5))),
+                  size: 14, color: AppColors.white(0.7))),
         ],
       ),
       children: [
         for (var i = 0; i < rows.length; i++) ...[
           if (i > 0)
-            Divider(height: 1, thickness: 1, color: AppColors.white(0.05)),
+            Divider(height: 1, thickness: 1, color: AppColors.white(0.1)),
           _statLine(rows[i].$1, rows[i].$2),
         ],
       ],
     );
   }
 
-  /// Tarjeta de planilla del resumen: título a la izquierda, un dato
+  /// Bloque de planilla del resumen, sin caja: título a la izquierda, un dato
   /// destacado opcional a la derecha y el contenido debajo. Mismo estilo para
   /// La sesión, Puntuación en partidos y Estado.
   Widget _sheetCard({
@@ -638,14 +582,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     Widget? trailing,
     required List<Widget> children,
   }) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-        border: Border.all(color: AppColors.line, width: 1),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -658,7 +596,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   children: [
                     Text(title,
                         style:
-                            AppText.archivo(size: 16, weight: FontWeight.w800)),
+                            AppText.archivo(size: 18, weight: FontWeight.w800)),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
                       subtitle,
@@ -694,7 +632,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final lines = <Widget>[];
     for (var i = 0; i < items.length; i++) {
       if (i > 0) {
-        lines.add(Divider(height: 1, thickness: 1, color: AppColors.white(0.05)));
+        lines.add(Divider(height: 1, thickness: 1, color: AppColors.white(0.1)));
       }
       lines.add(_statLine(items[i].label, items[i].value));
     }
@@ -712,9 +650,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 const SizedBox(width: 5),
                 Text('pts',
                     style: AppText.grotesk(
-                        size: 12,
-                        weight: FontWeight.w600,
-                        color: AppColors.white(0.5))),
+                        size: 14, color: AppColors.white(0.7))),
               ],
             )
           : null,
@@ -732,9 +668,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           Expanded(
             child: Text(label,
                 style: AppText.grotesk(
-                    size: 13,
-                    weight: FontWeight.w600,
-                    color: AppColors.white(0.6))),
+                    size: 15, color: AppColors.white(0.75))),
           ),
           Text(value,
               style: AppText.archivo(size: 17, weight: FontWeight.w900)),
@@ -745,26 +679,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
 
   Widget _inlineStat(String label, String value) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // scaleDown: antes la fecha se cortaba con "…" ("13/10/20...").
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(value,
-              maxLines: 1,
-              style: AppText.display(size: 24, weight: FontWeight.w900)),
-        ),
-        const SizedBox(height: 5),
+        Text(value, style: AppText.display(size: 32, height: 1.15)),
         Text(label,
-            style: AppText.grotesk(
-                size: 12,
-                weight: FontWeight.w600,
-                color: AppColors.white(0.55))),
+            style: AppText.grotesk(size: 14, color: AppColors.white(0.7))),
       ],
     );
   }
-
-  Widget _vDivider() =>
-      Container(width: 1, height: 30, color: AppColors.white(0.1));
 
   /// Estado: las métricas de salud en una grilla de dos columnas (etiqueta y
   /// valor, sin íconos), las zonas cardíacas como una barra apilada con su
@@ -806,9 +728,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             children: [
               Text(c.$1,
                   style: AppText.grotesk(
-                      size: 12,
-                      weight: FontWeight.w600,
-                      color: AppColors.white(0.55))),
+                      size: 14, color: AppColors.white(0.7))),
               const SizedBox(height: 3),
               Text(c.$2,
                   style: AppText.archivo(size: 18, weight: FontWeight.w800)),
@@ -819,7 +739,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final grid = <Widget>[];
     for (var i = 0; i < cells.length; i += 2) {
       if (i > 0) {
-        grid.add(Divider(height: 1, thickness: 1, color: AppColors.white(0.05)));
+        grid.add(Divider(height: 1, thickness: 1, color: AppColors.white(0.1)));
       }
       grid.add(Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -845,19 +765,19 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 if (s.calorieRecord) 'Récord de calorías',
               ].join(' · '),
               style: AppText.grotesk(
-                  size: 12,
+                  size: 13,
                   weight: FontWeight.w600,
-                  color: s.calorieRecord ? kGold : AppColors.white(0.45)),
+                  color: s.calorieRecord ? kGold : AppColors.white(0.65)),
             )
           : null,
       children: [
         ...grid,
         if (hasZones) ...[
-          Divider(height: 1, thickness: 1, color: AppColors.white(0.05)),
+          Divider(height: 1, thickness: 1, color: AppColors.white(0.1)),
           _zoneBar(s.hrZones!),
         ],
         if (p != null && p.totalSeconds > 0) ...[
-          Divider(height: 1, thickness: 1, color: AppColors.white(0.05)),
+          Divider(height: 1, thickness: 1, color: AppColors.white(0.1)),
           _playTimeline(s),
         ],
       ],
@@ -876,9 +796,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         children: [
           Text('Zonas cardíacas',
               style: AppText.grotesk(
-                  size: 12,
-                  weight: FontWeight.w600,
-                  color: AppColors.white(0.55))),
+                  size: 14, color: AppColors.white(0.7))),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
@@ -916,7 +834,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       Text(
                           '${_zoneLabels[i]} ${(zones[i] * 100 / total).round()}%',
                           style: AppText.grotesk(
-                              size: 11.5, color: AppColors.white(0.7))),
+                              size: 13, color: AppColors.white(0.7))),
                     ],
                   ),
             ],
@@ -952,9 +870,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         children: [
           Text('Tiempo de juego',
               style: AppText.grotesk(
-                  size: 12,
-                  weight: FontWeight.w600,
-                  color: AppColors.white(0.55))),
+                  size: 14, color: AppColors.white(0.7))),
           const SizedBox(height: 6),
           Text.rich(
             TextSpan(
@@ -966,7 +882,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 TextSpan(
                   text: '  jugados de ${dur(p.totalSeconds)} en la cancha',
                   style: AppText.grotesk(
-                      size: 12, color: AppColors.white(0.6)),
+                      size: 14, color: AppColors.white(0.75)),
                 ),
               ],
             ),
@@ -1005,18 +921,18 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             children: [
               Text(hm(0),
                   style: AppText.grotesk(
-                      size: 10, color: AppColors.white(0.4))),
+                      size: 13, color: AppColors.white(0.65))),
               const Spacer(),
               Text(hm(p.totalSeconds),
                   style: AppText.grotesk(
-                      size: 10, color: AppColors.white(0.4))),
+                      size: 13, color: AppColors.white(0.65))),
             ],
           ),
           if (p.blocks.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               'Jugaste: ${p.blocks.map((b) => '${hm(b[0])}–${hm(b[1])}').join(' · ')}',
-              style: AppText.grotesk(size: 11, color: AppColors.white(0.65)),
+              style: AppText.grotesk(size: 14, color: AppColors.white(0.75)),
             ),
           ],
           if (p.approximate) ...[
@@ -1025,7 +941,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               'Aproximado: el reloj midió el pulso cada ~$gapMin min, así que '
               'no se sabe el minuto exacto en que paraste. Iniciá un '
               'entrenamiento de básquet en el reloj para tenerlo al minuto.',
-              style: AppText.grotesk(size: 10.5, color: AppColors.white(0.45)),
+              style: AppText.grotesk(size: 14, height: 1.35, color: AppColors.white(0.65)),
             ),
           ],
         ],
@@ -1033,7 +949,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     );
   }
 
-  /// Donut chart de zonas cardíacas: muestra distribución de intensidad.
+  /// Colores y nombres de las zonas cardíacas.
   static const _zoneColors = [
     Color(0xFF22C55E), // Calentamiento (verde)
     Color(0xFFEAB308), // Quema de grasa (amarillo)
@@ -1048,7 +964,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       onTap: _sharing ? null : () => _captureAndShare(context),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        height: 52,
         decoration: BoxDecoration(
           color: AppColors.accent,
           borderRadius: BorderRadius.circular(AppShape.rBtn),
@@ -1057,17 +973,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (_sharing)
-              const BusySpinner(size: 16, color: AppColors.ink)
+              const BusySpinner(size: 18, color: AppColors.onAccent)
             else
               const Icon(Icons.camera_alt_outlined,
-                  size: 16, color: AppColors.ink),
+                  size: 20, color: AppColors.onAccent),
             const SizedBox(width: 8),
-            Text(_sharing ? 'GENERANDO IMAGEN…' : 'COMPARTIR RESULTADO',
+            Text(_sharing ? 'Generando imagen…' : 'Compartir resultado',
                 style: AppText.archivo(
-                    size: 12,
+                    size: 15,
                     weight: FontWeight.w800,
-                    letterSpacing: 0.04,
-                    color: AppColors.ink)),
+                    color: AppColors.onAccent)),
           ],
         ),
       ),
@@ -1082,16 +997,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       },
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        height: 48,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: AppColors.white(0.08),
           borderRadius: BorderRadius.circular(AppShape.rBtn),
-          border: Border.all(color: AppColors.line, width: 1),
         ),
         child: Text('Ver cancha',
             textAlign: TextAlign.center,
             style: AppText.grotesk(
-                size: 12.5, weight: FontWeight.w600, color: AppColors.white(0.7))),
+                size: 15, weight: FontWeight.w700)),
       ),
     );
   }
@@ -1168,7 +1083,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               session: s,
               court: court,
               color: color,
-              label: label,
+              // En la imagen el resultado va en mayúsculas, como siempre.
+              label: label.toUpperCase(),
               ended: ended,
               hidden: hidden,
               background: background,
@@ -1227,16 +1143,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   static (Color, String) _resultStyle(PlayResult? r) {
     switch (r) {
       case PlayResult.win:
-        return (AppColors.resultWin, 'VICTORIA');
+        return (AppColors.resultWin, 'Victoria');
       case PlayResult.loss:
-        return (AppColors.resultLoss, 'DERROTA');
+        return (AppColors.resultLoss, 'Derrota');
       case PlayResult.tie:
-        return (AppColors.white(0.7), 'EMPATE');
+        return (AppColors.white(0.7), 'Empate');
       case PlayResult.training:
-        return (AppColors.resultTraining, 'ENTRENAMIENTO');
+        return (AppColors.resultTraining, 'Entrenamiento');
       case PlayResult.notCounted:
       case null:
-        return (AppColors.white(0.4), 'SIN INFO');
+        return (AppColors.white(0.4), 'Sin resultado');
     }
   }
 

@@ -332,7 +332,7 @@ despertar a la app en dos días es una alarma del SO.
   GPS y sin red, porque el plugin invoca los callbacks sin `await` y todo lo que
   venga después del primer `await` puede truncarse.
 - Estado (namespaced, lo deja masticado el isolate principal porque el callback
-  no puede parsear las 100 sesiones de `play_log`): `play_last_session` (última
+  no puede parsear las 500 sesiones de `play_log`): `play_last_session` (última
   sesión **registrada**, no la última vez que abrió la app), `play_nudge_stage`,
   `play_nudge_last`, `play_nudge_ctx` (cancha habitual + racha, para
   personalizar) y `play_nudge_enabled` (el switch, en Perfil → Privacidad).

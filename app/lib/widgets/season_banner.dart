@@ -63,24 +63,23 @@ class SeasonBanner extends StatelessWidget {
                 child: Text(
                   daysLeft > 0 ? '$daysLeft días' : 'Último día',
                   style: AppText.grotesk(
-                      size: 10,
+                      size: 13,
                       weight: FontWeight.w800,
-                      color: AppColors.ink,
-                      letterSpacing: 0.04),
+                      color: AppColors.onAccent),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(range,
-              style: AppText.grotesk(size: 11, color: AppColors.white(0.6))),
+              style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
           if (!compact) ...[
             const SizedBox(height: 8),
             Text(
               'Al terminar la temporada, las puntuaciones y conquistas se '
               'reinician. Tu nivel, logros y desbloqueos se conservan.',
               style: AppText.grotesk(
-                  size: 11, color: AppColors.white(0.5), height: 1.4),
+                  size: 13, color: AppColors.white(0.65), height: 1.4),
             ),
           ],
         ],

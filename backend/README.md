@@ -89,7 +89,12 @@ Todos protegidos con `Authorization: Bearer <jwt>` salvo los de `/auth`.
 | --- | --- | --- |
 | `GET /friends` | — | `Friend[]` (por OwnerEmail del token) |
 | `POST /friends` | `{friendHandle, friendName, friendEmail}` | `Friend` |
-| `DELETE /friends/:pageId` | — | `{ok}` |
+| `GET /friends/invite` | — | `{url, expiresIn}`: link firmado para el QR (10 min) |
+| `GET /friends/invite/:token` | — | `{name, handle, already}`: quién invita |
+| `POST /friends/invite/accept` | `{token}` | `Friend`; agrega a los dos. 400 vencido/propio, 403 bloqueado |
+| `GET /amigo/:token` (público) | — | 302 a Play Store (con la app instalada, Android la abre y no llega acá) |
+| `GET /.well-known/assetlinks.json` (público) | — | Huellas de la app para App Links |
+| `DELETE /friends/:pageId` | — | `{ok}` (solo las propias) |
 
 ### Pickups y chats
 

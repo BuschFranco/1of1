@@ -1709,7 +1709,7 @@ const String kNudgeStageBase = 'play_nudge_stage';
 const String kNudgeLastBase = 'play_nudge_last';
 
 /// `{"court": "...", "streak": n}` para personalizar el texto. Lo deja armado
-/// el isolate principal: parsear `play_log` (hasta 100 sesiones de JSON) dentro
+/// el isolate principal: parsear `play_log` (hasta 500 sesiones de JSON) dentro
 /// de un callback sin wakelock es justo lo que no hay que hacer acá.
 const String kNudgeCtxBase = 'play_nudge_ctx';
 

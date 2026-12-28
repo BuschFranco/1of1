@@ -7,6 +7,7 @@ import '../data/court_filters.dart';
 import '../services/analytics_service.dart';
 import '../services/app_loading_state.dart';
 import '../services/courts_provider.dart';
+import '../services/friend_invite_link.dart';
 import '../services/play_session_service.dart';
 import '../services/profiles_provider.dart';
 import '../services/session.dart';
@@ -18,6 +19,7 @@ import '../widgets/app_tab_bar.dart';
 import '../widgets/court_lines.dart';
 import '../widgets/court_photo_flight.dart';
 import '../widgets/form_style.dart';
+import '../widgets/friend_qr_sheet.dart';
 import '../widgets/match_status_pill.dart';
 import '../widgets/offline_pill.dart';
 import '../widgets/pressable_widget.dart';
@@ -118,6 +120,7 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
     // dentro de la secuencia del primer ingreso, no suelta.
     _welcomePending = context.read<Session>().consumeJustAuthenticated();
     appTourRequest.addListener(_onTourRequested);
+    pendingFriendInvite.addListener(_onFriendInvite);
   }
 
   // ── Primer ingreso: bienvenida → permisos → tour ─────────────────────────
@@ -209,7 +212,8 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
       TourStep(
         TourKeys.profileTabs,
         'Amigos y Crew',
-        'En Amigos buscá jugadores por su usuario y mirá cuándo están jugando. '
+        'En Amigos mostrá tu QR o buscá jugadores por su usuario, y mirá '
+            'cuándo están jugando. '
             'En Crew están los chats de los pickups que creaste o aceptaste.',
         scroll: () => TourKeys.profileScroll,
       ),
@@ -296,8 +300,36 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
       // Si el usuario ya estaba en una pestaña con tour propio, mostrarlo.
       _tabTourChecked = null;
       if (mounted) _maybeTabTour();
+      // Si la app se abrió escaneando un QR de amistad, recién ahora se atiende.
+      if (mounted) _onFriendInvite();
     }
   }
+
+  /// Escanearon el QR de otro jugador: pregunta y los agrega a los dos.
+  ///
+  /// Se confirma siempre porque el link puede llegar de cualquier lado, y un
+  /// amigo ve cuándo y dónde estás jugando.
+  void _onFriendInvite() {
+    final token = pendingFriendInvite.value;
+    if (token == null || !_firstRunDone || !mounted) return;
+    pendingFriendInvite.value = null;
+    unawaited(_openFriendInvite(token));
+  }
+
+  Future<void> _openFriendInvite(String token) async {
+    if (!requireOnline(context)) return;
+    if (!await confirmFriendInvite(context, token) || !mounted) return;
+    AnalyticsService.event('friend_add', {'method': 'qr'});
+    _friendsVersion++;
+    if (_filtersOpen) _closeFilters();
+    if (_detailCourtId != null) _closeDetail();
+    _selectTab(AppTab.profile);
+    _setProfileTab(1);
+  }
+
+  /// Cambia al sumar un amigo por QR: hace que la lista se vuelva a pedir aunque
+  /// Amigos ya estuviera abierta.
+  int _friendsVersion = 0;
 
   Future<void> _runTour() async {
     if (_tourRunning || !mounted) return;
@@ -406,6 +438,7 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
   void dispose() {
     crewActivityNotifier.removeListener(_onCrewActivityChanged);
     appTourRequest.removeListener(_onTourRequested);
+    pendingFriendInvite.removeListener(_onFriendInvite);
     _loaderTimer?.cancel();
     _savedTab.dispose();
     _savedProfileTab.dispose();
@@ -964,6 +997,7 @@ class _MainShellState extends State<MainShell> with RestorationMixin {
           key: const ValueKey('tab:profile'),
           onSelectCourt: _openDetail,
           activeTab: _profileTab,
+          friendsVersion: _friendsVersion,
           onTabChange: _setProfileTab,
         ),
     };

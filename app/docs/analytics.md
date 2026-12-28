@@ -40,7 +40,7 @@ no-op: nunca rompe la app.
 | `login` / `sign_up` | `session.dart` | `method` (email/google) |
 | `logout` | `session.dart` `logout` | `reason` (user/expired) |
 | `profile_edit` | `session.dart` `setHandle` / `setClanBadge` / `setTitle` | `field` (handle/badge/title), `first_time` en handle |
-| `friend_add` / `friend_remove` | `profile_screen.dart` `_FriendsTab` | `reason` (remove/block) |
+| `friend_add` / `friend_remove` | `profile_screen.dart` `_FriendsTab` | `method` (handle/qr) al agregar; `reason` (remove/block) al quitar |
 | `favorite_toggle` | `favorites_provider.dart` `toggle` | `court_id`, `action` (add/remove) |
 | `route_start` | `home_screen.dart` `_setWaypoint` (no en los recálculos) | `court_id`, `mode`, `straight_line` |
 | `map_filter` | `home_screen.dart` `_toggleFilter` | `filter`, `active`, `results` |

@@ -1479,7 +1479,7 @@ class _Exp extends StatelessWidget {
 /// Card con el tiempo jugado y los puntos acumulados en ESTA cancha. El tiempo
 /// es local (en vivo, incluye la sesión en curso); los puntos vienen de la DB
 /// Partidos del backend (sobreviven reinstalaciones y no están capados a los
-/// últimos 100 partidos del log). Se muestran DOS totales: el de la temporada
+/// últimas sesiones del log). Se muestran DOS totales: el de la temporada
 /// actual (lo que compite) y el histórico de por vida. Mientras la DB no
 /// respondió —o si lo local supera lo subido (partidos pendientes de sync)— se
 /// usa la suma local.

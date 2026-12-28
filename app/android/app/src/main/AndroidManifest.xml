@@ -123,6 +123,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- QR de amistad: la cámara del celu abre este link y Android trae la
+                 app. Se verifica contra /.well-known/assetlinks.json del backend. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"
+                    android:host="api.buschfranco.com"
+                    android:pathPrefix="/amigo/"/>
+            </intent-filter>
             <!-- Health Connect: pantalla de justificación de permisos de salud. -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
@@ -144,6 +154,11 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}"/>
+        <!-- Los links los maneja app_links (friend_invite_link.dart), no el
+             Navigator de Flutter. -->
+        <meta-data
+            android:name="flutter_deeplinking_enabled"
+            android:value="false"/>
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
             android:value="false"/>

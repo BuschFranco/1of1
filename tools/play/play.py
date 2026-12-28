@@ -85,6 +85,16 @@ def cmd_status(p, a):
     p.edit(run, commit=False)
 
 
+def cmd_certs(p, a):
+    """Huella SHA-256 con la que Google firma la app (para APP_CERTS del backend)."""
+    seen = set()
+    for g in p.call("GET", f"/generatedApks/{a.version}").get("generatedApks", []):
+        h = g.get("certificateSha256Hash")
+        if h:
+            seen.add(h)
+    print("\n".join(sorted(seen)) or "(sin huellas)")
+
+
 def cmd_promote(p, a):
     def run(eid):
         src = p.call("GET", f"/edits/{eid}/tracks/{a.src}")
@@ -182,6 +192,8 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    s = sub.add_parser("certs")
+    s.add_argument("--version", type=int, required=True)
     s = sub.add_parser("promote")
     s.add_argument("--from", dest="src", required=True)
     s.add_argument("--to", dest="dst", required=True)

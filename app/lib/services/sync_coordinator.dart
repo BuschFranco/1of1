@@ -798,7 +798,7 @@ class SyncCoordinator with WidgetsBindingObserver {
   /// tiene. Corre en cada inicio de sesión; es idempotente.
   ///
   /// - Sesiones: se bajan SOLO la primera vez en este dispositivo (flag
-  ///   `history_restored::uk`); después lo local ya es la fuente.
+  ///   `history_restored_<tope>::uk`); después lo local ya es la fuente.
   /// - Listas (rachas, favoritos, bloqueados): se bajan siempre (es chico) para
   ///   saber qué tiene el servidor y no volver a subirlo.
   /// - Todo es unión: restaurar nunca quita nada, y nunca desbloquea a nadie.
@@ -813,7 +813,9 @@ class SyncCoordinator with WidgetsBindingObserver {
     _syncingHistory = true;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final restoredFlag = 'history_restored::$userKey';
+      // El tope va en la clave: si se agranda, cada celu vuelve a bajar una vez
+      // lo que antes no entraba.
+      final restoredFlag = 'history_restored_$kMaxLocalSessions::$userKey';
 
       // Los providers cargan sus prefs de forma asíncrona al loguear: se
       // vuelven a leer acá para que la unión parta de lo local de verdad y no de
@@ -846,13 +848,8 @@ class SyncCoordinator with WidgetsBindingObserver {
       // 1) Sesiones.
       var remoteSessions = <PlaySession>[];
       if (!restored) {
-        final res = await api.mySyncedSessions(limit: kMaxLocalSessions);
-        for (final e in (res['sessions'] as List? ?? const [])) {
-          final m = (e as Map).cast<String, dynamic>();
-          final ms = (m['endedAtMs'] as num?)?.toInt() ?? 0;
-          final data = (m['data'] as Map?)?.cast<String, dynamic>() ?? const {};
-          if (ms > 0) remoteSessions.add(PlaySession.fromSyncJson(ms, data));
-        }
+        remoteSessions = await fetchBackedUpSessions((limit, before) =>
+            api.mySyncedSessions(limit: limit, before: before));
       }
 
       // 2) Listas.

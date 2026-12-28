@@ -50,16 +50,21 @@ class FriendsService {
       }
     }
     try {
-      final rows = await _api.friends();
-      final list = rows.map(Friend.fromApi).toList();
-      ApiCache.put(key, list);
-      unawaited(_persist(ownerEmail, list));
-      return list;
+      return await fetchFriends(ownerEmail);
     } catch (_) {
       final stale = ApiCache.peek<List<Friend>>(key) ?? await _readPersisted(ownerEmail);
       if (stale != null) return stale;
       rethrow;
     }
+  }
+
+  /// La lista tal como está en el servidor. Sin red lanza, en vez de devolver
+  /// la guardada.
+  Future<List<Friend>> fetchFriends(String ownerEmail) async {
+    final list = (await _api.friends()).map(Friend.fromApi).toList();
+    ApiCache.put('friends', list);
+    unawaited(_persist(ownerEmail, list));
+    return list;
   }
 
   static String _persistKey(String owner) =>
@@ -98,6 +103,33 @@ class FriendsService {
     );
     ApiCache.invalidate('friends'); // la lista cambió
     ApiCache.invalidatePrefix('ranking'); // el ranking incluye a los amigos
+    return Friend.fromApi(json);
+  }
+
+  /// Link para mostrar como QR. Vence: el servidor dice en cuánto.
+  Future<({String url, Duration expiresIn})> createInvite() async {
+    final json = await _api.friendInvite();
+    return (
+      url: json['url'] as String,
+      expiresIn: Duration(seconds: (json['expiresIn'] as num).toInt()),
+    );
+  }
+
+  /// De quién es el código escaneado, y si ya era amigo.
+  Future<({String name, bool already})> inviteInfo(String token) async {
+    final json = await _api.friendInviteInfo(token);
+    final name = json['name'] as String? ?? '';
+    return (
+      name: name.isEmpty ? json['handle'] as String? ?? '' : name,
+      already: json['already'] as bool? ?? false,
+    );
+  }
+
+  /// Acepta el código: quedan amigos los dos.
+  Future<Friend> acceptInvite(String token) async {
+    final json = await _api.acceptFriendInvite(token);
+    ApiCache.invalidate('friends');
+    ApiCache.invalidatePrefix('ranking');
     return Friend.fromApi(json);
   }
 

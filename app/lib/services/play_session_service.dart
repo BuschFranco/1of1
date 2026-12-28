@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:isolate';
 import 'dart:ui';
 import 'package:battery_plus/battery_plus.dart';
@@ -789,88 +790,12 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
 
   // ── Stats de juego ingresadas por el usuario (derivadas del log) ────────
 
-  /// Sesiones que tienen stats de juego ingresadas.
-  int get userStatsMatches =>
-      _log.where((s) => s.userPoints != null).length;
-
-  /// Suma total de puntos anotados.
-  int get totalUserPoints =>
-      _log.fold(0, (sum, s) => sum + (s.userPoints ?? 0));
-
-  /// Suma total de puntos anotados en tiros de 3.
-  int get totalUserPts3 =>
-      _log.fold(0, (sum, s) => sum + (s.userPts3 ?? 0));
-
-  /// Suma total de puntos anotados en tiros de 2.
-  int get totalUserPts2 =>
-      _log.fold(0, (sum, s) => sum + (s.userPts2 ?? 0));
-
-  /// Suma total de puntos anotados en tiros de 1.
-  int get totalUserPts1 =>
-      _log.fold(0, (sum, s) => sum + (s.userPts1 ?? 0));
-
-  /// Promedio de puntos por SESIÓN (solo sesiones con stats).
-  double get avgUserPoints =>
-      userStatsMatches > 0 ? totalUserPoints / userStatsMatches : 0;
-
-  /// Mejor marca de puntos en una sola SESIÓN (récord personal).
-  int get bestUserPoints => _log
-      .where((s) => s.userPoints != null)
-      .fold(0, (m, s) => (s.userPoints ?? 0) > m ? (s.userPoints ?? 0) : m);
-
-  // ── Los mismos números, pero por PARTIDO ──────────────────────────────────
-  // Una entrada del historial puede valer por varios partidos, así que dividir
-  // por entradas da un promedio inflado (una tarde de 5 partidos pesa lo mismo
-  // que una de 1). Los entrenamientos NO entran en el denominador: no anotan
-  // puntos, y contarlos hundiría el promedio de una sesión mixta.
-
-  /// Partidos reales con stats cargadas (denominador de los promedios).
-  int get userGamesWithStats => _log
-      .where((s) => s.userPoints != null)
-      .fold(0, (a, s) => a + s.gamesPlayed);
-
-  /// Promedio de puntos por PARTIDO.
-  double get avgPointsPerGame =>
-      userGamesWithStats > 0 ? totalUserPoints / userGamesWithStats : 0;
-
   /// Con menos partidos que esto no se muestra la efectividad: 1 de 1 daría
   /// "100%", un número que parece un logro y es ruido.
   static const int winRateMinGames = 3;
 
-  /// Partidos con resultado en el historial local (denominador).
-  int get ratedGames => _log.fold(0, (a, s) => a + s.ratedGames);
-
-  /// Efectividad de victorias (0..1), o null si hay muy pocos partidos.
-  ///
-  /// **La base es el historial LOCAL, que guarda hasta 100 sesiones**: es "de lo
-  /// que la app recuerda", no de toda la vida del jugador. Para un total
-  /// histórico haría falta un campo nuevo en el perfil del backend (migración);
-  /// no se hizo para no prometer más de lo que el dato respalda.
-  double? get winRate =>
-      ratedGames >= winRateMinGames ? wins / ratedGames : null;
-
-  /// Mejor marca de puntos en un solo PARTIDO.
-  ///
-  /// Si la sesión se cargó partido por partido sale del mejor individual; si
-  /// solo se cargó el total de la sesión, eso es todo lo que se sabe.
-  int get bestGamePoints => _log.where((s) => s.userPoints != null).fold(0, (m, s) {
-        final v = s.hasGamePoints
-            ? s.gamePoints!.fold(0, (a, b) => b > a ? b : a)
-            : (s.userPoints ?? 0);
-        return v > m ? v : m;
-      });
-
-
-  /// Total de tiros anotados (de 3 + de 2 + de 1).
-  int get totalUserMadeShots =>
-      totalUserPts3 + totalUserPts2 + totalUserPts1;
-
-  /// Puntos promedio por tiro anotado (eficiencia de tiro).
-  double get avgPointsPerShot =>
-      totalUserMadeShots > 0 ? totalUserPoints / totalUserMadeShots : 0;
-
   /// True si hay stats de juego para mostrar.
-  bool get hasUserStats => userStatsMatches > 0;
+  bool get hasUserStats => _log.any((s) => s.userPoints != null);
 
   bool get isPlaying => _startedAt != null;
   String? get courtName => _courtName;
@@ -1863,7 +1788,7 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
   /// Deja masticado lo que el isolate de la alarma necesita para el aviso.
   ///
   /// El callback corre sin wakelock garantizado, así que no puede parsear
-  /// `play_log` (hasta 100 sesiones de JSON) ni consultar nada en memoria: todo
+  /// `play_log` (hasta [kMaxLocalSessions] sesiones de JSON) ni consultar nada en memoria: todo
   /// lo que vaya a usar tiene que estar ya resuelto en prefs.
   ///
   /// [played] en true cuando acaba de registrarse una sesión: estampa el
@@ -2663,8 +2588,16 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
     List<PlaySession> remote,
     List<StreakEntry> remoteStreaks,
   ) async {
+    // Lo que el usuario borró y el servidor todavía no se enteró: sin esto,
+    // restaurar se lo devolvería.
+    final prefs = await SharedPreferences.getInstance();
+    final deleted =
+        (prefs.getStringList(_kPendingSessionDeletes) ?? const []).toSet();
     final known = _log.map((e) => e.endedAtMillis).toSet();
-    _log = mergeSessionHistory(_log, remote);
+    _log = mergeSessionHistory(_log, [
+      for (final s in remote)
+        if (!deleted.contains('${s.endedAtMillis}')) s,
+    ]);
     final added = _log.where((e) => !known.contains(e.endedAtMillis)).length;
 
     final mergedStreaks = mergeStreakHistory(_streakHistory, remoteStreaks);
@@ -4224,8 +4157,46 @@ class StreakEntry {
 
 /// Cuántas sesiones se conservan en el historial local. El servidor guarda
 /// TODAS; el tope local existe porque las estadísticas (efectividad, mejor
-/// partido, puntos por período) se calculan sobre este log.
-const int kMaxLocalSessions = 100;
+/// partido, puntos por período) se calculan sobre este log. 500 son más de tres
+/// años jugando tres veces por semana; no va sin tope porque el log se lee y se
+/// reescribe entero, y la salud de lo que se recorta se pierde (no se respalda).
+const int kMaxLocalSessions = 500;
+
+/// Baja el historial respaldado de a páginas, de la más nueva a la más vieja,
+/// hasta juntar [cap] sesiones o llegar al final. El servidor entrega como mucho
+/// [pageSize] por pedido. Si una página falla, el error sube: quien llama no
+/// marca la restauración como hecha y se reintenta entera.
+Future<List<PlaySession>> fetchBackedUpSessions(
+  Future<Map<String, dynamic>> Function(int limit, int? before) fetchPage, {
+  int cap = kMaxLocalSessions,
+  int pageSize = 200,
+}) async {
+  final out = <PlaySession>[];
+  int? before;
+  while (out.length < cap) {
+    final limit = math.min(pageSize, cap - out.length);
+    final res = await fetchPage(limit, before);
+    final page = (res['sessions'] as List?) ?? const [];
+    int? oldest;
+    for (final e in page) {
+      final m = (e as Map).cast<String, dynamic>();
+      final ms = (m['endedAtMs'] as num?)?.toInt() ?? 0;
+      if (ms <= 0) continue;
+      final data = (m['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+      out.add(PlaySession.fromSyncJson(ms, data));
+      if (oldest == null || ms < oldest) oldest = ms;
+    }
+    // Página incompleta = no hay más. Sin avanzar, cortar: si no, sería un
+    // bucle pidiendo siempre lo mismo.
+    if (page.length < limit ||
+        oldest == null ||
+        (before != null && oldest >= before)) {
+      break;
+    }
+    before = oldest;
+  }
+  return out;
+}
 
 /// Une el historial local con el respaldado en el servidor.
 ///

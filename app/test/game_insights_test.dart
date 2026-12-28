@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:triplesapp/data/game_insights.dart';
+import 'package:triplesapp/data/stats_period.dart';
 import 'package:triplesapp/services/play_session_service.dart';
 
 PlaySession _s(
@@ -60,17 +61,49 @@ void main() {
     expect(i.favoriteFormat, 3);
   });
 
-  test('mes actual contra el anterior', () {
-    final i = GameInsights.from([
-      _s(DateTime(2026, 10, 18, 20), games: 4, wins: 3, userPoints: 20),
-      _s(DateTime(2026, 9, 12, 20), games: 2, wins: 0, userPoints: 4),
-      _s(DateTime(2026, 8, 1, 20), games: 9, wins: 9, userPoints: 90),
-    ], now: now);
-    expect(i.thisMonth.games, 4);
-    expect(i.thisMonth.winRate, 75);
-    expect(i.thisMonth.avgPoints, 5);
-    expect(i.lastMonth.games, 2);
-    expect(i.lastMonth.winRate, 0);
+  final log = [
+    _s(DateTime(2026, 10, 18, 20), games: 4, wins: 3, userPoints: 20),
+    _s(DateTime(2026, 9, 30, 23), games: 2, wins: 0, userPoints: 4),
+    _s(DateTime(2025, 12, 31, 23), games: 9, wins: 9, userPoints: 90),
+  ];
+
+  test('un mes contra el anterior', () {
+    final oct = StatsPeriod.monthOf(now);
+    final a = MonthStats.from(oct.filter(log));
+    final b = MonthStats.from(oct.previous!.filter(log));
+    expect(a.games, 4);
+    expect(a.winRate, 75);
+    expect(a.avgPoints, 5);
+    expect(b.games, 2);
+    expect(b.winRate, 0);
+  });
+
+  test('períodos: actual primero, total, y solo meses con sesiones', () {
+    expect(StatsPeriod.optionsFor(log, now: now).map((p) => p.label(now)),
+        ['Octubre', 'Total', 'Septiembre', 'Diciembre 2025']);
+    // Mes en curso vacío: igual está primero.
+    final nov = DateTime(2026, 11, 1);
+    expect(StatsPeriod.optionsFor(log, now: nov).first.label(nov), 'Noviembre');
+    expect(const StatsPeriod.total().filter(log).length, 3);
+    // Diciembre cierra en enero del año siguiente.
+    expect(StatsPeriod.monthOf(DateTime(2025, 12, 5)).filter(log).length, 1);
+    expect(StatsPeriod.monthOf(DateTime(2026, 1)).previous!.month,
+        DateTime(2025, 12));
+  });
+
+  test('puntos y racha del período', () {
+    final p = PointsSummary.from(StatsPeriod.monthOf(now).filter(log));
+    expect(p.total, 20);
+    expect(p.perGame, 5);
+    expect(PointsSummary.from(const []).hasData, isFalse);
+    expect(
+        bestStreakIn([
+          _s(DateTime(2026, 10, 9), result: PlayResult.win),
+          _s(DateTime(2026, 10, 8), result: PlayResult.loss),
+          _s(DateTime(2026, 10, 7), games: 3, wins: 2),
+          _s(DateTime(2026, 10, 6), result: PlayResult.win),
+        ]),
+        3);
   });
 
   test('tiempo, constancia y cuándo jugás', () {
@@ -81,12 +114,22 @@ void main() {
       _s(DateTime(2026, 9, 1, 10), minutes: 60, games: 1, wins: 1),
     ], now: now);
     expect(i.totalSeconds, 240 * 60);
-    expect(i.monthSeconds, 180 * 60);
     expect(i.avgSessionSeconds, 80 * 60);
-    expect(i.sessionsPerWeek, 0.5); // 2 en las últimas 4 semanas
+    // Desde la primera sesión hasta hoy: 48 días y pico.
+    expect(i.sessionsPerWeek, closeTo(3 / (48.42 / 7), 0.01));
     expect(i.gamesPerSession, closeTo(7 / 3, 0.001));
     expect(i.favoriteWeekday, DateTime.saturday);
     expect(i.favoriteBand, 'tarde');
+  });
+
+  test('constancia del mes: hasta hoy, y nunca menos de una semana', () {
+    double per(DateTime n) => GameInsights.from(
+          [_s(DateTime(2026, 10, 1, 20))],
+          from: DateTime(2026, 10), to: DateTime(2026, 11), now: n,
+        ).sessionsPerWeek;
+    expect(per(DateTime(2026, 10, 2)), 1);
+    expect(per(DateTime(2026, 10, 15)), 0.5);
+    expect(per(DateTime(2027, 3)), closeTo(7 / 31, 0.001));
   });
 
   test('historial vacío', () {

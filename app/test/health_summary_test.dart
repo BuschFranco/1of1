@@ -17,12 +17,11 @@ void main() {
         hrZones: zones,
       );
 
-  test('suma solo los últimos 30 días', () {
+  test('suma lo que le pasan', () {
     final h = HealthSummary.from([
       s(1, kcal: 507, hr: 141, zones: [0, 0, 600, 600, 300]),
       s(29, kcal: 300, hr: 150),
-      s(31, kcal: 900, hr: 190),
-    ], now: now);
+    ]);
     expect(h.sessions, 2);
     expect(h.calories, 807);
     expect(h.maxHr, 150);
@@ -30,11 +29,22 @@ void main() {
   });
 
   test('las sesiones sin reloj no cuentan', () {
-    final h = HealthSummary.from([s(1, kcal: 507), s(2), s(3)], now: now);
+    final h = HealthSummary.from([s(1, kcal: 507), s(2), s(3)]);
     expect(h.sessions, 1);
   });
 
+  test('por sesión: divide solo por las que trajeron ese dato', () {
+    final h = HealthSummary.from([
+      s(1, kcal: 500, hr: 140, zones: [0, 0, 600, 600, 0]),
+      s(2, kcal: 300),
+      s(3),
+    ]);
+    expect(h.caloriesPerSession, 400);
+    expect(h.intensePerSession, 20);
+    expect(h.distancePerSession, isNull);
+  });
+
   test('sin datos queda en cero', () {
-    expect(HealthSummary.from([s(40, kcal: 10)], now: now).sessions, 0);
+    expect(HealthSummary.from([s(40)]).sessions, 0);
   });
 }

@@ -13,6 +13,7 @@ import '../data/courts.dart';
 import '../data/game_insights.dart';
 import '../data/legal_content.dart';
 import '../data/models.dart';
+import '../data/stats_period.dart';
 import '../services/analytics_service.dart';
 import '../services/api/api_client.dart';
 import '../services/cache/api_cache.dart';
@@ -28,14 +29,12 @@ import '../services/profiles_provider.dart';
 import '../services/report_service.dart';
 import '../services/session.dart';
 import '../services/sync_coordinator.dart';
-import '../theme/app_fx.dart';
 import '../theme/app_theme.dart';
 import 'legal_screen.dart';
 import 'notifications_screen.dart';
 import 'match_detail_screen.dart';
 import 'crew_screen.dart';
 import 'game_stats_screen.dart';
-import '../widgets/app_chip.dart';
 import '../widgets/court_image.dart';
 import '../widgets/app_tour.dart';
 import '../widgets/permissions_modal.dart';
@@ -46,8 +45,12 @@ import '../widgets/offline_pill.dart';
 import '../widgets/pressable_widget.dart';
 import '../widgets/rating_badge.dart';
 import '../widgets/season_banner.dart';
-import '../widgets/reveal_on_scroll.dart';
 import '../widgets/section_title.dart';
+import '../widgets/pill_bar.dart';
+import '../widgets/form_style.dart';
+import '../widgets/friend_qr_sheet.dart';
+import '../widgets/court_lines.dart';
+import '../widgets/segmented_tabs.dart';
 
 class ProfileScreen extends StatefulWidget {
   /// Abre el detalle de una cancha (al tocar un favorito).
@@ -59,8 +62,12 @@ class ProfileScreen extends StatefulWidget {
   final int? activeTab;
   final ValueChanged<int>? onTabChange;
 
+  /// Al cambiar, Amigos vuelve a pedir la lista (ver `MainShell`).
+  final int friendsVersion;
+
   const ProfileScreen({
     super.key,
+    this.friendsVersion = 0,
     this.onSelectCourt,
     this.activeTab,
     this.onTabChange,
@@ -83,17 +90,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // Ancla de la sección "Últimos partidos" para hacer scroll hacia ella al
+  // Ancla de la sección "Últimas sesiones" para hacer scroll hacia ella al
   // tocar el mazo de puntos que va debajo del nivel.
   final GlobalKey _historyKey = GlobalKey();
   final ScrollController _scrollCtrl = ScrollController();
 
-  // Historial paginado: el log llega a 100 partidos y mostrarlos todos de una
+  // Historial paginado: el log llega a cientos de sesiones y mostrarlos todos de una
   // hace una lista interminable de scrollear. De a tandas también evita
   // construir 100 filas de golpe cuando el usuario llega al final.
   static const int _historyPreview = 5;
   static const int _historyPage = 10;
   int _historyShown = _historyPreview;
+
+  // Período de "Estadísticas de juego" y "Estado". null = el mes en curso: así,
+  // si cambia el mes con la app abierta, sigue mostrando el actual.
+  StatsPeriod? _statsPeriod;
+
+  /// Período elegido. Si el mes ya no tiene sesiones (se borró la última),
+  /// vuelve al actual en vez de quedar parado en uno que no está en la lista.
+  StatsPeriod _periodFor(List<StatsPeriod> options) =>
+      options.contains(_statsPeriod) ? _statsPeriod! : options.first;
 
   // Amigos cargados una vez al entrar al perfil: alimentan la POSICIÓN del
   // botón Ranking y la hoja se abre sin recargar. `_rankBusy` evita abrir
@@ -241,73 +257,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ? _profileView(profile)
               : Column(
                   children: [
-                    const SizedBox(height: 56),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Perfil',
-                            style: AppText.display(
-                              size: 30,
-                              weight: FontWeight.w900,
-                              letterSpacing: -0.01,
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              _notifButton(context),
-                              const SizedBox(width: 8),
-                                if (context.read<Session>().isLoggedIn)
-                                PressableWidget(
-                                  onTap: () => _openSettings(context, profile),
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.bgElev,
-                                      borderRadius:
-                                          BorderRadius.circular(AppShape.rBtn),
-                                      border: Border.all(
-                                          color: AppColors.white(0.25), width: 1.5),
-                                    ),
-                                    child: const Icon(Icons.settings_outlined,
-                                        color: AppColors.ink, size: 18),
-                                  ),
-                                ),
-                              const SizedBox(width: 8),
-                              PressableWidget(
-                                onTap: () => _confirmLogout(context),
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.bgElev,
-                                    borderRadius:
-                                        BorderRadius.circular(AppShape.rBtn),
-                                    border: Border.all(
-                                        color: AppColors.white(0.25), width: 1.5),
-                                  ),
-                                  child: const Icon(Icons.logout,
-                                      color: AppColors.ink, size: 18),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: _tabs(),
-                    ),
-                    const SizedBox(height: 16),
+                    _header(profile),
                     Expanded(
                       child: _tab == 2
                           ? const CrewScreen(topPadding: 0, embedded: true)
-                          : _FriendsTab(profile: profile),
+                          : _FriendsTab(
+                              key: ValueKey(widget.friendsVersion),
+                              profile: profile),
                     ),
                   ],
                 ),
@@ -316,391 +272,260 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Botón de campana con badge de notificaciones sin leer + invitaciones
-  /// pendientes a pickup. Abre el listado.
+  /// Título, acciones y subpestañas: igual en las tres.
+  Widget _header(Profile profile) {
+    final loggedIn = context.read<Session>().isLoggedIn;
+    // Las keys del tour van solo en la subpestaña Perfil, que es donde corre.
+    final tour = _tab == 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 52, 20, 20),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: displayTitle('Perfil', size: 44)),
+              KeyedSubtree(
+                key: tour ? TourKeys.profileNotif : null,
+                child: _notifButton(context),
+              ),
+              if (loggedIn) ...[
+                const SizedBox(width: 8),
+                KeyedSubtree(
+                  key: tour ? TourKeys.profileSettings : null,
+                  child: _roundButton(Icons.settings_outlined, 'Ajustes',
+                      () => _openSettings(context, profile)),
+                ),
+              ],
+              const SizedBox(width: 8),
+              _roundButton(Icons.logout, 'Cerrar sesión',
+                  () => _confirmLogout(context)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SegmentedTabs(
+            key: TourKeys.profileTabs,
+            labels: const ['Perfil', 'Amigos', 'Crew'],
+            activeIndex: _tab,
+            onChange: _setTab,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _roundButton(IconData icon, String label, VoidCallback onTap) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: PressableWidget(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.white(0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: AppColors.ink, size: 20),
+        ),
+      ),
+    );
+  }
+
+  /// Campana con las notificaciones sin leer + invitaciones pendientes a
+  /// pickup. Abre el listado.
   Widget _notifButton(BuildContext context) {
     final myEmail = (context.read<Session>().email ?? '').trim().toLowerCase();
     final invites =
         context.watch<PickupsProvider>().pendingInvitesFor(myEmail).length;
     final unread = context.watch<PlaySessionService>().unreadCount + invites;
-    return PressableWidget(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.bgElev,
-              borderRadius: BorderRadius.circular(AppShape.rBtn),
-              border: Border.all(color: AppColors.white(0.25), width: 1.5),
-            ),
-            child: const Icon(Icons.notifications_outlined,
-                color: AppColors.ink, size: 18),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _roundButton(
+          Icons.notifications_outlined,
+          unread > 0 ? 'Notificaciones, $unread sin leer' : 'Notificaciones',
+          () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const NotificationsScreen()),
           ),
-          if (unread > 0)
-            Positioned(
-              top: -4,
-              right: -4,
+        ),
+        if (unread > 0)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: IgnorePointer(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
                 decoration: BoxDecoration(
                   color: AppColors.accent,
                   borderRadius: BorderRadius.circular(AppShape.rChip),
-                  border: Border.all(color: AppColors.bg, width: 1),
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   unread > 9 ? '9+' : '$unread',
                   style: AppText.grotesk(
-                    size: 9,
+                    size: 13,
                     weight: FontWeight.w800,
-                    color: Colors.white,
+                    height: 1,
+                    color: AppColors.onAccent,
                   ),
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabs() {
-    // Selector pill retro-pop: papel + borde negro + sombra dura.
-    return Container(
-      key: TourKeys.profileTabs,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(AppShape.rBtn),
-        border: Border.all(color: AppColors.line, width: 1),
-      ),
-      child: Row(
-        children: [
-          _tabBtn('Perfil', 0),
-          _tabBtn('Amigos', 1),
-          _tabBtn('Crew', 2),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabBtn(String label, int idx) {
-    final active = _tab == idx;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _setTab(idx),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? AppColors.accent : Colors.transparent,
-            // Radio chip por estar anidado dentro del selector rBtn.
-            borderRadius: BorderRadius.circular(AppShape.rChip),
           ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: AppText.grotesk(
-              size: 13,
-              weight: FontWeight.w700,
-              color: active ? Colors.white : AppColors.ink,
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 
   Widget _profileView(Profile profile) {
     final ps = context.watch<PlaySessionService>();
-    return ListView(
-      controller: _scrollCtrl,
-      padding: const EdgeInsets.only(top: 4, bottom: 180),
-      clipBehavior: Clip.none,
-      children: [
-        const SizedBox(height: 56),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Perfil',
-                style: AppText.display(
-                  size: 30,
-                  weight: FontWeight.w900,
-                  letterSpacing: -0.01,
-                ),
-              ),
-              Row(
-                children: [
-                  KeyedSubtree(
-                      key: TourKeys.profileNotif,
-                      child: _notifButton(context)),
-                  const SizedBox(width: 8),
-                    if (context.read<Session>().isLoggedIn)
-                    PressableWidget(
-                      key: TourKeys.profileSettings,
-                      onTap: () => _openSettings(context, profile),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.bgElev,
-                          borderRadius:
-                              BorderRadius.circular(AppShape.rBtn),
-                          border: Border.all(
-                              color: AppColors.white(0.25), width: 1.5),
-                        ),
-                        child: const Icon(Icons.settings_outlined,
-                            color: AppColors.ink, size: 18),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  PressableWidget(
-                    onTap: () => _confirmLogout(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.bgElev,
-                        borderRadius:
-                            BorderRadius.circular(AppShape.rBtn),
-                        border: Border.all(
-                            color: AppColors.white(0.25), width: 1.5),
-                      ),
-                      child: const Icon(Icons.logout,
-                          color: AppColors.ink, size: 18),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _tabs(),
-        ),
-        const SizedBox(height: 16),
-        RevealOnScroll(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                _avatar(profile),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        // Sin halo: es un nombre de largo variable, no un
-                        // titular de marca; el glow acá competiría con el
-                        // avatar y los chips de identidad de al lado.
-                        profile.name.isEmpty ? 'Jugador' : profile.name,
-                        style: AppText.archivo(
-                          size: 24,
-                          weight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              [
-                                if (profile.handle.isNotEmpty) profile.handle,
-                                if (profile.city.isNotEmpty) profile.city,
-                              ].join(' · '),
-                              style: AppText.grotesk(size: 12, color: AppColors.white(0.5)),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (context.read<Session>().isLoggedIn) ...[
-                            const SizedBox(width: 6),
-                            PressableWidget(
-                              onTap: () => _editHandle(context, profile.handle),
-                              child: Icon(Icons.edit, size: 13, color: AppColors.accent),
-                            ),
-                          ],
-                        ],
-                      ),
-                      // Peso y sexo (locales, para estimar calorías). Se editan
-                      // con el mismo lápiz del handle.
-                      const SizedBox(height: 3),
-                      Text(
-                        BodyFields.summary(context.watch<Session>().bodyWeight,
-                                context.watch<Session>().bodySex) ??
-                            'Sin especificar',
-                        style: AppText.grotesk(
-                            size: 12, color: AppColors.white(0.5)),
-                      ),
-                      _identityBadges(profile),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (context.read<Session>().isLoggedIn)
-          RevealOnScroll(
-            child: Column(
-              children: [
-                const SizedBox(height: 18),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: PressableWidget(
-                    key: TourKeys.profileClan,
-                    onTap: () => _editClanBadge(context, profile),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      // Fila plana estilo settings: solo fill sutil, sin borde
-                      // ni sombra dura (menos "caja").
-                      decoration: BoxDecoration(
-                        color: AppColors.card,
-                        borderRadius: BorderRadius.circular(AppShape.rCard),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.shield_outlined,
-                              size: 18, color: AppColors.white(0.5)),
-                          const SizedBox(width: 12),
-                          Text('Insignia de Clan',
-                              style: AppText.grotesk(size: 14, weight: FontWeight.w600)),
-                          const Spacer(),
-                          Text(
-                            profile.clan.isEmpty ? 'Definir' : profile.clan,
-                            style: AppText.grotesk(size: 13, color: AppColors.white(0.5)),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(Icons.chevron_right, size: 18, color: AppColors.white(0.4)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-            ),
-          ),
-        const SizedBox(height: 24),
-        RevealOnScroll(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: KeyedSubtree(
-                key: TourKeys.profileLevel, child: _levelWithHistory()),
-          ),
-        ),
-        const SizedBox(height: 10),
-        RevealOnScroll(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: KeyedSubtree(
-                key: TourKeys.profileStats, child: _statsGrid()),
-          ),
-        ),
-        if (ps.log.isNotEmpty || ps.hasUserStats) ...[
-          const SizedBox(height: 16),
-          RevealOnScroll(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _gameStatsCard(ps),
-            ),
-          ),
-        ],
-        if (ps.hasHealthStats) ...[
-          const SizedBox(height: 16),
-          RevealOnScroll(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _healthStatsCard(ps),
-            ),
-          ),
-        ],
-        const SizedBox(height: 24),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+    final periods = StatsPeriod.optionsFor(ps.log);
+    final period = _periodFor(periods);
+    final loggedIn = context.read<Session>().isLoggedIn;
+    Widget pad(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20), child: child);
+    Widget section(String title, Widget child, {Key? key}) => Padding(
+          key: key,
+          padding: const EdgeInsets.fromLTRB(20, 36, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            children: [SectionTitle(title: title), child],
+          ),
+        );
+    return ListView(
+      controller: _scrollCtrl,
+      padding: const EdgeInsets.only(bottom: 180),
+      children: [
+        _header(profile),
+        pad(_identity(profile, loggedIn)),
+        const SizedBox(height: 24),
+        pad(KeyedSubtree(
+            key: TourKeys.profileLevel, child: _levelWithHistory())),
+        const SizedBox(height: 24),
+        pad(KeyedSubtree(key: TourKeys.profileStats, child: _statsRow())),
+        if (ps.log.isNotEmpty) ...[
+          const SizedBox(height: 32),
+          PillBar(items: [
+            for (final p in periods)
+              (
+                label: p.label(),
+                active: p == period,
+                // El actual se guarda como null (ver [_statsPeriod]).
+                onTap: () => setState(
+                    () => _statsPeriod = p == periods.first ? null : p),
+              ),
+          ]),
+          const SizedBox(height: 20),
+          pad(_gameStatsCard(ps, period)),
+        ],
+        if (ps.hasHealthStats) ...[
+          const SizedBox(height: 36),
+          pad(_healthStatsCard(ps, period)),
+        ],
+        section('Canchas más jugadas', _topCourtsSection()),
+        section('Favoritos', _favoritesSection()),
+        section('Títulos', _titlesSection(profile),
+            key: TourKeys.profileTitles),
+        section('Logros', _achievementsSection(),
+            key: TourKeys.profileAchievements),
+        section('Últimas sesiones', _historySection(), key: _historyKey),
+      ],
+    );
+  }
+
+  /// Quién sos: avatar, nombre, handle, título e insignia de clan.
+  Widget _identity(Profile profile, bool loggedIn) {
+    final session = context.watch<Session>();
+    final sub = AppText.grotesk(size: 14, color: AppColors.white(0.7));
+    final body = BodyFields.summary(session.bodyWeight, session.bodySex);
+    final handle = [
+      if (profile.handle.isNotEmpty) profile.handle,
+      if (profile.city.isNotEmpty) profile.city,
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _avatar(profile),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    profile.name.isEmpty ? 'Jugador' : profile.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.display(size: 28, height: 1.12),
+                  ),
+                  const SizedBox(height: 4),
+                  if (handle.isNotEmpty)
+                    Text(handle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sub),
+                  // Peso y sexo (locales, para estimar calorías). Se editan en
+                  // "Editar perfil", junto con el handle.
+                  if (body != null) Text(body, style: sub),
+                ],
+              ),
+            ),
+          ],
+        ),
+        _identityBadges(profile),
+        if (loggedIn) ...[
+          const SizedBox(height: 16),
+          Row(
             children: [
-              RevealOnScroll(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionTitle(title: 'Canchas más jugadas'),
-                    _topCourtsSection(),
-                  ],
-                ),
+              Expanded(
+                child: _identityButton(Icons.edit_outlined, 'Editar perfil',
+                    () => _editHandle(context, profile.handle)),
               ),
-              const SizedBox(height: 24),
-              RevealOnScroll(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionTitle(title: 'Favoritos'),
-                    _favoritesSection(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Key AFUERA del RevealOnScroll (ver el comentario del ancla del
-              // historial más abajo): adentro, la posición pintada miente.
-              KeyedSubtree(
-                key: TourKeys.profileTitles,
-                child: RevealOnScroll(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SectionTitle(title: 'Títulos'),
-                      _titlesSection(profile),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              KeyedSubtree(
-                key: TourKeys.profileAchievements,
-                child: RevealOnScroll(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SectionTitle(title: 'Logros'),
-                      _achievementsSection(),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              // El ancla del scroll va AFUERA del RevealOnScroll: ese widget
-              // desplaza a su hijo con un SlideTransition cuyo offset es una
-              // FRACCIÓN del alto del hijo (12x), así que mientras la sección no
-              // se reveló su contenido está renderizado miles de píxeles más
-              // abajo. Scrollable.ensureVisible lee la posición renderizada, no
-              // la del layout, y con el key adentro apuntaba a la nada.
-              KeyedSubtree(
-                key: _historyKey,
-                child: RevealOnScroll(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionTitle(title: 'Últimas sesiones'),
-                      _historySection(),
-                    ],
-                  ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: KeyedSubtree(
+                  key: TourKeys.profileClan,
+                  child: _identityButton(
+                      Icons.shield_outlined,
+                      profile.clan.isEmpty
+                          ? 'Insignia de clan'
+                          : 'Clan ${profile.clan}',
+                      () => _editClanBadge(context, profile)),
                 ),
               ),
             ],
           ),
-        ),
+        ],
       ],
+    );
+  }
+
+  Widget _identityButton(IconData icon, String label, VoidCallback onTap) {
+    return PressableWidget(
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: AppColors.white(0.08),
+          borderRadius: BorderRadius.circular(AppShape.rBtn),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: AppColors.white(0.8)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.grotesk(size: 14.5, weight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -719,10 +544,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       height: 84,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        // Avatar neobrutalista: relleno plano del color del clan, borde negro
-        // puro y sombra dura chica (sin degradado ni glow).
         borderRadius: BorderRadius.circular(AppShape.rCard),
-        border: Border.all(color: AppColors.line, width: 1),
         // El color queda de fondo también con foto: sin red (modo offline) la
         // foto no carga y antes quedaba un cuadro vacío.
         color: color,
@@ -753,71 +575,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return framedAvatar(frameById(profile.avatarFrame), AppShape.rCard, inner);
   }
 
-  /// Tarjeta de nivel (encabeza el mazo de sesiones): plana, sin borde
-  /// blanco, sombra dura ni escudo. Fondo SÓLIDO: el mazo va detrás y no debe
-  /// transparentarse.
+  /// Nivel: la pieza fuerte del perfil. Bloque de acento con las líneas de
+  /// cancha. Fondo SÓLIDO: el mazo de sesiones va detrás.
   Widget _levelCard() {
     final pts = context.watch<PlaySessionService>().points;
     final lvl = levelForPoints(pts);
     final start = pointsForLevel(lvl);
     final next = pointsForLevel(lvl + 1);
     final progress = ((pts - start) / (next - start)).clamp(0.0, 1.0);
+    const ink = AppColors.onAccent;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppColors.accent,
         borderRadius: BorderRadius.circular(AppShape.rCard),
-        border: Border.all(color: AppColors.white(0.08), width: 1),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text('Nivel $lvl',
-                  style: AppText.archivo(size: 18, weight: FontWeight.w800)),
-              const Spacer(),
-              Text('$pts EXP',
-                  style: AppText.grotesk(
-                      size: 13,
-                      weight: FontWeight.w600,
-                      color: AppColors.white(0.6))),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Barra fina con su fondo visible (antes el fondo no se veía y la
-          // barra parecía una píldora suelta).
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: SizedBox(
-              height: 6,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                      child: ColoredBox(color: AppColors.white(0.1))),
-                  FractionallySizedBox(
-                    widthFactor: progress == 0 ? 0.001 : progress,
-                    heightFactor: 1,
-                    child: const ColoredBox(color: AppColors.accent),
-                  ),
-                ],
+          // Media cancha asomando por la derecha, detrás de los números.
+          Positioned(
+            right: -262,
+            top: -34,
+            width: 400,
+            height: 400 * CourtLinesPainter.courtH / CourtLinesPainter.courtW,
+            child: CustomPaint(
+              painter: CourtLinesPainter(
+                color: ink.withValues(alpha: 0.16),
+                strokeWidth: 2,
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(
-              text: 'Faltan ',
-              style: AppText.grotesk(size: 12, color: AppColors.white(0.5)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextSpan(
-                  text: '${next - pts} EXP',
-                  style: AppText.grotesk(
-                      size: 12, weight: FontWeight.w700, color: AppColors.ink),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    displayTitle('Nivel $lvl', size: 44, color: ink),
+                    const Spacer(),
+                    Text('$pts EXP',
+                        style: AppText.archivo(
+                            size: 16, weight: FontWeight.w800, color: ink)),
+                  ],
                 ),
-                TextSpan(text: ' para el nivel ${lvl + 1}'),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: SizedBox(
+                    height: 8,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                            child: ColoredBox(
+                                color: ink.withValues(alpha: 0.22))),
+                        FractionallySizedBox(
+                          widthFactor: progress == 0 ? 0.001 : progress,
+                          heightFactor: 1,
+                          child: const ColoredBox(color: ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('Faltan ${next - pts} EXP para el nivel ${lvl + 1}',
+                    style: AppText.grotesk(
+                        size: 14, weight: FontWeight.w600, color: ink)),
               ],
             ),
           ),
@@ -828,8 +654,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Nivel + mini historial de los últimos 3 partidos. El historial se
   /// renderiza como un mazo de cartas que sale de DETRÁS del nivel: pegado y
-  /// solapado, cada partido detrás del anterior, más angosto y más transparente
-  /// a medida que se aleja (el 3ro casi no se ve). El nivel queda siempre por
+  /// solapado, cada sesión detrás de la anterior y más angosta a medida que se
+  /// aleja. El nivel queda siempre por
   /// encima.
   Widget _levelWithHistory() {
     final log = context.watch<PlaySessionService>().log;
@@ -837,13 +663,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final levelCard = _levelCard();
     if (recent.isEmpty) return levelCard;
 
-    const cardH = 48.0; // alto de cada carta
-    const peek = 34.0; // cuánto asoma cada carta por debajo de la anterior
+    const cardH = 54.0; // alto de cada carta
+    const peek = 40.0; // cuánto asoma cada carta por debajo de la anterior
     const overlap = 14.0; // cuánto se mete la 1ra carta debajo del nivel
-    // Más angostas y más transparentes hacia el final (pero el último todavía
-    // legible: asoma lo suficiente para ver su info).
-    const widths = [0.94, 0.85, 0.76];
-    const opacities = [1.0, 0.62, 0.34];
+    // Más angostas hacia el final; todas opacas, para que se lean.
+    const widths = [0.95, 0.9, 0.85];
 
     final n = recent.length;
     final stackH = cardH + peek * (n - 1);
@@ -869,7 +693,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // De atrás (último, transparente) hacia adelante (más reciente).
+                  // De atrás (la última) hacia adelante (más reciente).
                   for (var i = n - 1; i >= 0; i--)
                     Positioned(
                       top: peek * i,
@@ -878,10 +702,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Center(
                         child: FractionallySizedBox(
                           widthFactor: widths[i],
-                          child: Opacity(
-                            opacity: opacities[i],
-                            child: _recentPointsRow(recent[i], cardH),
-                          ),
+                          child: _recentPointsRow(recent[i], cardH),
                         ),
                       ),
                     ),
@@ -906,14 +727,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// ganó, naranja si fue entrenamiento, gris si empató; sin info queda neutro.
   Color _resultBg(PlayResult? r) {
     // Fondo SÓLIDO con un tinte suave del color de resultado sobre papel.
-    const base = AppColors.paper;
+    const base = AppColors.card;
     switch (r) {
       case PlayResult.win:
         return Color.alphaBlend(AppColors.resultWin.withAlpha(30), base);
       case PlayResult.loss:
         return Color.alphaBlend(AppColors.resultLoss.withAlpha(30), base);
       case PlayResult.tie:
-        return Color.alphaBlend(AppColors.black(0.06), base);
+        return Color.alphaBlend(AppColors.white(0.05), base);
       case PlayResult.training:
         return Color.alphaBlend(AppColors.resultTraining.withAlpha(30), base);
       default:
@@ -923,11 +744,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _recentPointsRow(PlaySession s, double height) {
     final (color, label) = _resultStyle(s.displayResult);
-    // Carta plana del mazo: tinte de resultado + hairline sutil para definir el
-    // solape; el resultado es un dot+etiqueta, sin chip con borde.
+    // Carta plana del mazo. El texto va abajo de todo: lo de arriba queda
+    // tapado por la carta anterior.
     return Container(
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       decoration: BoxDecoration(
         color: _resultBg(s.displayResult),
         border: Border.all(color: AppColors.white(0.08), width: 1),
@@ -936,21 +757,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         children: [
           _flatChip(color, label),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               s.courtName.isEmpty ? 'Cancha' : s.courtName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.grotesk(size: 13, weight: FontWeight.w600),
+              style: AppText.grotesk(size: 14, color: AppColors.white(0.8)),
             ),
           ),
           const SizedBox(width: 8),
           Text('+${s.points} EXP',
-              style: AppText.grotesk(
-                  size: 12.5,
-                  weight: FontWeight.w600,
-                  color: AppColors.white(0.65))),
+              style: AppText.grotesk(size: 13, weight: FontWeight.w700)),
         ],
       ),
     );
@@ -966,6 +784,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return _emptyCard('Todavía no jugaste en ninguna cancha.');
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionCard([
           for (var i = 0; i < top.length; i++) _topCourtRow(i + 1, top[i]),
@@ -989,35 +808,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _topCourtRow(int rank, ({String courtId, String name, int seconds}) e) {
-    final color = _rankColor(rank);
-    // Fila plana: el puesto es tipografía en color de podio, sin medalla-box.
-    return GestureDetector(
+    return PressableWidget(
       onTap: () => widget.onSelectCourt?.call(e.courtId),
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      scale: 0.98,
+      child: Container(
+        color: Colors.transparent,
+        constraints: const BoxConstraints(minHeight: 56),
         child: Row(
           children: [
             SizedBox(
-              width: 18,
+              width: 34,
               child: Text('$rank',
-                  style: AppText.archivo(
-                      size: 14, weight: FontWeight.w900, color: color)),
+                  style: AppText.display(size: 24, color: _rankColor(rank))),
             ),
-            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 e.name.isEmpty ? 'Cancha' : e.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.grotesk(size: 13, weight: FontWeight.w600),
+                style: AppText.grotesk(size: 16, weight: FontWeight.w700),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Text(
               PlaySessionService.fmt(e.seconds),
-              style: AppText.grotesk(
-                  size: 13, weight: FontWeight.w700, color: AppColors.accent),
+              style: AppText.grotesk(size: 14, color: AppColors.white(0.75)),
             ),
           ],
         ),
@@ -1027,124 +842,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Tiempo total jugado como dato chico y aislado (debajo del ranking).
   Widget _totalTimeInline(int total) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 2, left: 2),
-      child: Row(
-        children: [
-          Icon(Icons.timer_outlined, size: 13, color: AppColors.white(0.4)),
-          const SizedBox(width: 6),
-          Text(
-            'Tiempo total jugado · ${PlaySessionService.fmt(total)}',
-            style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
-          ),
-        ],
-      ),
+    return Text(
+      'En total jugaste ${PlaySessionService.fmt(total)}.',
+      style: AppText.grotesk(size: 14, color: AppColors.white(0.7)),
     );
   }
 
-  /// Stats 2×2 en UNA sola card con hairlines internas (antes eran 4 boxes
-  /// bordeados con tile de ícono cada uno). Lo destacado es el VALOR, no el box.
-  Widget _statsGrid() {
+  /// Los números de por vida, en una sola fila y sin caja: lo destacado es el
+  /// VALOR. Racha y Ranking se tocan (llevan flecha).
+  Widget _statsRow() {
     final ps = context.watch<PlaySessionService>();
 
-    Widget cell(String label, String value, IconData icon,
-        {bool accent = false, VoidCallback? onTap, bool loading = false}) {
-      final content = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Text(label,
-                    style: AppText.grotesk(
-                        size: 12,
-                        weight: FontWeight.w600,
-                        color: AppColors.white(0.55))),
-                if (onTap != null) ...[
-                  const Spacer(),
-                  Icon(Icons.chevron_right,
-                      size: 14, color: AppColors.white(0.3)),
-                ],
-              ],
-            ),
-            const SizedBox(height: 6),
-            // Mientras carga (abriendo la hoja) muestra un spinner en vez del
-            // valor: evita que el usuario toque de nuevo y abra varios modales.
-            loading
-                ? SizedBox(
-                    height: 22,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: AppColors.accent),
-                      ),
+    Widget cell(String label, String value,
+        {VoidCallback? onTap, bool loading = false}) {
+      final content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Mientras carga (abriendo la hoja) muestra un spinner en vez del
+          // valor: evita que el usuario toque de nuevo y abra varios modales.
+          SizedBox(
+            height: 40,
+            child: loading
+                ? const Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.accent),
                     ),
                   )
-                : Text(value,
-                    style: AppText.archivo(
-                        size: 22,
-                        weight: FontWeight.w900,
-                        height: 1.0,
-                        color: accent ? AppColors.accent : AppColors.ink)),
-          ],
-        ),
-      );
-      if (onTap == null) return content;
-      return GestureDetector(
-          onTap: onTap, behavior: HitTestBehavior.opaque, child: content);
-    }
-
-    Widget vDiv() => Container(width: 1, color: AppColors.white(0.06));
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                Expanded(
-                    child: cell('Partidos', '${ps.totalPlays}',
-                        Icons.sports_basketball, accent: true)),
-                vDiv(),
-                Expanded(
-                    child: cell('Canchas', '${ps.uniqueCourtsCount}',
-                        Icons.place_outlined, accent: true)),
-              ],
-            ),
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value,
+                        style: AppText.display(size: 32, height: 1.2)),
+                  ),
           ),
-          _hairline(),
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                Expanded(
-                    child: cell(
-                        'Racha', '${ps.streak}', Icons.local_fire_department,
-                        accent: true, onTap: () => _showStreaks(context))),
-                vDiv(),
-                Expanded(
-                    child: cell(
-                        'Ranking',
-                        _rankFriendsLoaded
-                            ? '#${_friendRank(ps.points)}'
-                            : '—',
-                        Icons.leaderboard_rounded,
-                        loading: _rankBusy,
-                        onTap: () => _openRanking(context))),
-              ],
-            ),
+          Row(
+            children: [
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.grotesk(
+                        size: 14, color: AppColors.white(0.7))),
+              ),
+              if (onTap != null)
+                Icon(Icons.chevron_right,
+                    size: 16, color: AppColors.white(0.6)),
+            ],
           ),
         ],
-      ),
+      );
+      return Expanded(
+        child: onTap == null
+            ? content
+            : PressableWidget(
+                onTap: onTap,
+                child: ColoredBox(color: Colors.transparent, child: content)),
+      );
+    }
+
+    return Row(
+      children: [
+        cell('Partidos', '${ps.totalPlays}'),
+        const SizedBox(width: 10),
+        cell('Canchas', '${ps.uniqueCourtsCount}'),
+        const SizedBox(width: 10),
+        cell('Racha', '${ps.streak}', onTap: () => _showStreaks(context)),
+        const SizedBox(width: 10),
+        cell('Ranking',
+            _rankFriendsLoaded ? '#${_friendRank(ps.points)}' : '—',
+            loading: _rankBusy, onTap: () => _openRanking(context)),
+      ],
     );
   }
 
@@ -1161,30 +933,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   PlayStats _stats() => _statsOf(context.watch<PlaySessionService>());
 
-  /// Header de card con ícono + título + subtítulo chico (origen de los datos).
-  /// [trailing] opcional se ancla arriba a la derecha (p. ej. la fuente del dato).
-  Widget _cardHeader(IconData icon, String title, String subtitle,
-      {Widget? afterTitle, Widget? trailing}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(title,
-                  style: AppText.archivo(size: 16, weight: FontWeight.w800)),
-              if (afterTitle != null) ...[const SizedBox(width: 6), afterTitle],
-              if (trailing != null) ...[const Spacer(), trailing],
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(subtitle,
-              style: AppText.grotesk(size: 11, color: AppColors.white(0.5))),
-        ],
-      ),
+  /// Encabezado de una sección de estadísticas: título, "?" con la explicación y
+  /// una línea que dice de qué son los números.
+  Widget _statsHeader(String title, String subtitle, VoidCallback onHelp,
+      {Widget? trailing}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(title,
+                          style: AppText.archivo(
+                              size: 18, weight: FontWeight.w800, height: 1.2)),
+                    ),
+                  ),
+            Semantics(
+              button: true,
+              label: 'Qué es $title',
+              child: GestureDetector(
+                onTap: onHelp,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(Icons.help_outline,
+                      size: 18, color: AppColors.white(0.6)),
+                ),
+              ),
+            ),
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+        Text(subtitle,
+            style: AppText.grotesk(size: 14, color: AppColors.white(0.7))),
+        const SizedBox(height: 8),
+      ],
     );
   }
+
+  /// Subtítulo dentro de las estadísticas ("Puntos", "Por formato"…).
+  Widget _statsSubtitle(String t) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 4),
+        child: Text(t,
+            style: AppText.archivo(size: 15, weight: FontWeight.w800)),
+      );
 
   /// Diálogo que explica de dónde salen los datos de "Estado", para qué sirven,
   /// qué permisos hacen falta y el tip de poner el reloj en modo básquet.
@@ -1196,13 +997,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(head,
                   style: AppText.grotesk(
-                      size: 12,
+                      size: 13,
                       weight: FontWeight.w800,
                       color: AppColors.accent)),
               const SizedBox(height: 4),
               Text(body,
                   style: AppText.grotesk(
-                      size: 12.5,
+                      size: 13,
                       color: AppColors.white(0.75),
                       height: 1.4)),
             ],
@@ -1230,7 +1031,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             item('Qué es',
                 'Todo lo que dejás en la cancha: pulso, calorías, pasos y distancia de cada sesión. Así ves cuánto laburaste de verdad.'),
             item('Qué período suma',
-                'Tus últimos $kHealthSummaryDays días, solo las sesiones que jugaste con el reloj. Estos datos no salen de tu celu: si reinstalás la app, los volvemos a leer de Health Connect.'),
+                'El mes que elijas arriba, o el total: solo las sesiones que jugaste con el reloj. Estos datos no salen de tu celu: si reinstalás la app, solo podemos recuperar los últimos $kHealthSummaryDays días.'),
             item('Minutos muy intensos',
                 'Una sesión incluye esperas y descansos entre partidos. Por eso, en vez de un pulso promedio (que los descansos bajan), contamos los minutos que estuviste por encima del 70% de tu pulso máximo: es lo que realmente jugaste fuerte. Tu máximo de referencia sale de tu edad.'),
             item('Jugá con tu reloj o banda',
@@ -1261,13 +1062,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(head,
                   style: AppText.grotesk(
-                      size: 12,
+                      size: 13,
                       weight: FontWeight.w800,
                       color: AppColors.accent)),
               const SizedBox(height: 4),
               Text(body,
                   style: AppText.grotesk(
-                      size: 12.5,
+                      size: 13,
                       color: AppColors.white(0.75),
                       height: 1.4)),
             ],
@@ -1311,72 +1112,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Card de stats de salud: muestra métricas agregadas del reloj/anillo.
-  /// Solo visible si hay health habilitado y al menos un partido con datos.
-  /// Celda de las tarjetas de stats: rótulo con ícono, número y [qualifier]
-  /// que aclara qué es ('total', 'prom', 'máx'…).
-  Widget _qStat(
-      String label, String value, String qualifier, IconData icon, Color color) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label,
-                style: AppText.grotesk(
-                    size: 12,
-                    weight: FontWeight.w600,
-                    color: AppColors.white(0.55))),
-            const SizedBox(height: 4),
-            Row(
+  /// Un dato: rótulo, número y [qualifier] que aclara la unidad ('pts', 'máx'…).
+  Widget _qStat(String label, String value, String qualifier) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label,
+              style: AppText.grotesk(size: 14, color: AppColors.white(0.7))),
+          const SizedBox(height: 4),
+          // Se achica si no entra ("Domingos a la tarde" en un celu angosto).
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(value,
                     style: AppText.archivo(
-                        size: 20,
-                        weight: FontWeight.w900,
-                        height: 1.0,
-                        color: AppColors.ink)),
-                const SizedBox(width: 5),
-                Text(qualifier,
-                    style: AppText.grotesk(
-                        size: 11, color: AppColors.white(0.4))),
+                        size: 22, weight: FontWeight.w900, height: 1.0)),
+                if (qualifier.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(qualifier,
+                      style: AppText.grotesk(
+                          size: 13, color: AppColors.white(0.65))),
+                ],
               ],
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
   }
 
-  /// Celdas de a 2 por fila con divisores (la última puede quedar sola).
-  List<Widget> _gridRows(List<Widget> cells) {
-    Widget hDiv() => Container(height: 1, color: AppColors.white(0.06));
-    final rows = <Widget>[];
-    for (var i = 0; i < cells.length; i += 2) {
-      if (rows.isNotEmpty) rows.add(hDiv());
-      if (i + 1 < cells.length) {
-        rows.add(IntrinsicHeight(
-          child: Row(children: [
+  /// Datos de a 2 por fila, separados por líneas finas (el último puede quedar
+  /// solo).
+  List<Widget> _gridRows(List<Widget> cells) => [
+        for (var i = 0; i < cells.length; i += 2) ...[
+          if (i > 0) _hairline(),
+          Row(children: [
             Expanded(child: cells[i]),
-            Container(width: 1, color: AppColors.white(0.06)),
-            Expanded(child: cells[i + 1]),
+            const SizedBox(width: 16),
+            Expanded(
+                child:
+                    i + 1 < cells.length ? cells[i + 1] : const SizedBox()),
           ]),
-        ));
-      } else {
-        rows.add(Row(children: [
-          Expanded(child: cells[i]),
-          const Expanded(child: SizedBox()),
-        ]));
-      }
-    }
-    return rows;
-  }
+        ],
+      ];
 
-  /// Tarjeta "Estado": últimos 30 días (ver [HealthSummary]).
-  Widget _healthStatsCard(PlaySessionService ps) {
-    final h = HealthSummary.from(ps.log);
+  /// "Estado" del período elegido (ver [HealthSummary]).
+  Widget _healthStatsCard(PlaySessionService ps, StatsPeriod period) {
+    final h = HealthSummary.from(period.filter(ps.log));
     final stat = _qStat;
 
     // Formateo de distancia: metros a km con 1 decimal.
@@ -1395,88 +1185,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return '$steps';
     }
 
+    // Contra el mes anterior, por sesión: solo lo que midieron los dos meses.
+    // Se compara ya redondeado, para no marcar una suba entre dos números que
+    // se ven iguales.
+    final prev = period.previous;
+    final before = HealthSummary.from(prev?.filter(ps.log) ?? const []);
+    Widget? versus(String label, double? now, double? old,
+        [String Function(double)? fmt]) {
+      if (now == null || old == null) return null;
+      final f = fmt ?? (v) => '${v.round()}';
+      final a = f(now), b = f(old);
+      return _trend(label, a, b, a == b ? 0 : _cmp(now, old));
+    }
+
+    final trends = [
+      versus('Calorías', h.caloriesPerSession, before.caloriesPerSession),
+      versus('Min. intensos', h.intensePerSession, before.intensePerSession),
+      versus('Distancia', h.distancePerSession, before.distancePerSession,
+          fmtDistance),
+    ].nonNulls.toList();
+
     // Solo métricas con dato (lo que esté en 0/null no se muestra).
     final cells = <Widget>[
       if (h.calories > 0)
-        stat('Calorías', '${h.calories.round()}', 'kcal',
-            Icons.local_fire_department, const Color(0xFFFF6B1A)),
+        stat('Calorías', '${h.calories.round()}', 'kcal'),
       if (h.intenseMinutes > 0)
-        stat('Intensidad', '${h.intenseMinutes}', 'min', Icons.whatshot,
-            const Color(0xFFF97316)),
+        stat('Intensidad', '${h.intenseMinutes}', 'min'),
       if (h.maxHr > 0)
-        stat('Cardíaco', '${h.maxHr}', 'máx', Icons.monitor_heart,
-            const Color(0xFFF43F5E)),
+        stat('Cardíaco', '${h.maxHr}', 'máx'),
       if (h.steps > 0)
-        stat('Pasos', fmtSteps(h.steps), '', Icons.directions_walk,
-            const Color(0xFF22C55E)),
+        stat('Pasos', fmtSteps(h.steps), ''),
       if (h.distance > 0)
-        stat('Distancia', fmtDistance(h.distance), '',
-            Icons.straighten, const Color(0xFF3B82F6)),
+        stat('Distancia', fmtDistance(h.distance), ''),
     ];
     // Hay datos pero ninguno del período: se dice, en vez de hacer desaparecer
     // la tarjeta.
     final rows = cells.isEmpty
         ? [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Jugá con el reloj puesto para ver tu estado.',
-                    style: AppText.grotesk(
-                        size: 13, color: AppColors.white(0.6))),
-              ),
-            ),
+            Text(
+                period.isCurrentMonth()
+                    ? 'Jugá con el reloj puesto para ver tu estado de este mes.'
+                    : 'No hay datos del reloj en este período.',
+                style: AppText.grotesk(size: 15, color: AppColors.white(0.7))),
           ]
         : _gridRows(cells);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          _cardHeader(
-            Icons.favorite,
-            'Estado',
-            'Últimos $kHealthSummaryDays días · ${h.sessions} '
-                '${h.sessions == 1 ? 'sesión' : 'sesiones'} con reloj',
-            afterTitle: GestureDetector(
-              onTap: () => _showHealthInfo(context),
-              behavior: HitTestBehavior.opaque,
-              child: Icon(Icons.help_outline,
-                  size: 14, color: AppColors.white(0.4)),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.watch, size: 11, color: AppColors.white(0.35)),
-                const SizedBox(width: 4),
-                Text('de tu reloj o banda',
-                    style:
-                        AppText.grotesk(size: 8.5, color: AppColors.white(0.35))),
-              ],
-            ),
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _statsHeader(
+          'Estado',
+          h.sessions == 0
+              ? 'Lo que mide tu reloj o banda'
+              : '${h.sessions} ${h.sessions == 1 ? 'sesión' : 'sesiones'} '
+                  'con reloj o banda',
+          () => _showHealthInfo(context),
+        ),
+        ...rows,
+        if (prev != null && trends.isNotEmpty) ...[
+          _hairline(),
+          _statsSubtitle('Por sesión, contra ${prev.label().toLowerCase()}'),
           const SizedBox(height: 8),
-          ...rows,
+          Row(
+              crossAxisAlignment: CrossAxisAlignment.start, children: trends),
         ],
-      ),
+      ],
     );
   }
 
-  /// Card única "Estadísticas de juego". Junta lo que sale del HISTORIAL de
+  /// "Estadísticas de juego". Junta lo que sale del HISTORIAL de
   /// sesiones (récord, formatos, tiempo, constancia, cuándo jugás,
   /// entrenamientos, mes vs anterior: `GameInsights`, siempre que haya
   /// sesiones) con lo que sale de los PUNTOS que el usuario carga al cerrar
   /// (totales, promedio, mejor partido, puntos por tiro y de 1/2/3: solo si
   /// los cargó). Antes eran dos cards seguidas que repetían la efectividad.
-  /// Toda la card abre la pantalla con gráficos (GameStatsScreen).
-  Widget _gameStatsCard(PlaySessionService ps) {
-    final g = GameInsights.from(ps.log, bestStreak: ps.bestStreak);
-    final hasPoints = ps.hasUserStats;
-    if (!g.hasData && !hasPoints) return const SizedBox.shrink();
+  /// Todo es del [period] elegido. Tocar cualquier parte abre la pantalla con
+  /// gráficos (GameStatsScreen) en ese mismo período.
+  Widget _gameStatsCard(PlaySessionService ps, StatsPeriod period) {
+    final log = period.filter(ps.log);
+    final g = GameInsights.from(log,
+        bestStreak: period.isTotal ? ps.bestStreak : bestStreakIn(log),
+        from: period.month,
+        to: period.end);
+    final pts = PointsSummary.from(log);
+    final hasPoints = pts.hasData;
     const days = [
       'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados',
       'domingos',
@@ -1491,62 +1283,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String one(double v) =>
         v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
-    Widget hDiv() => Container(height: 1, color: AppColors.white(0.06));
-    Widget subTitle(String t) => Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
-          child: Text(t,
-              style: AppText.archivo(
-                  size: 13.5,
-                  weight: FontWeight.w800,
-                  color: AppColors.ink,
-                  letterSpacing: 0.12)),
-        );
-
     // 1) Resumen.
     final record = '${g.wins}-${g.losses}${g.ties > 0 ? '-${g.ties}' : ''}';
     final resumen = <Widget>[
       if (g.games > 0)
-        _qStat('Récord', record, g.ties > 0 ? 'V-D-E' : 'V-D',
-            Icons.scoreboard_outlined, AppColors.accent),
-      // Del historial local (hasta 100 sesiones), no de toda la vida: ver
-      // `PlaySessionService.winRate`. Oculta con menos de 3 partidos.
-      if (ps.winRate != null)
-        _qStat('Efectividad', '${(ps.winRate! * 100).round()}%', '',
-            Icons.emoji_events_outlined, const Color(0xFF22C55E)),
+        _qStat('Récord', record, g.ties > 0 ? 'V-D-E' : 'V-D'),
+      // Oculta con muy pocos partidos: ver `winRateMinGames`.
+      if (g.games >= PlaySessionService.winRateMinGames)
+        _qStat('Efectividad', '${(g.wins * 100 / g.games).round()}%', ''),
       if (g.bestStreak > 0)
-        _qStat('Mejor racha', '${g.bestStreak}', 'victorias',
-            Icons.local_fire_department, const Color(0xFFF97316)),
+        _qStat('Mejor racha', '${g.bestStreak}', 'victorias'),
       if (hasPoints) ...[
-        _qStat('Puntos totales', '${ps.totalUserPoints}', '', Icons.score,
-            const Color(0xFFFF6B1A)),
+        _qStat('Puntos totales', '${pts.total}', ''),
         // Por PARTIDO, no por sesión: una tarde de 5 partidos no puede pesar
-        // lo mismo que una de 1 (mismos getters que game_stats_screen).
-        _qStat('Prom. por partido', ps.avgPointsPerGame.toStringAsFixed(1),
-            'pts', Icons.trending_up, const Color(0xFF22C55E)),
-        if (ps.bestGamePoints > 0)
-          _qStat('Mejor partido', '${ps.bestGamePoints}', 'pts',
-              Icons.emoji_events, const Color(0xFFEAB308)),
+        // lo mismo que una de 1.
+        _qStat('Prom. por partido', pts.perGame.toStringAsFixed(1),
+            'pts'),
+        if (pts.best > 0)
+          _qStat('Mejor partido', '${pts.best}', 'pts'),
       ],
     ];
 
     // 2) Puntos por tipo de tiro (solo si los cargó).
     final puntos = <Widget>[
-      if (ps.avgPointsPerShot > 0)
-        _qStat('Puntos por tiro', ps.avgPointsPerShot.toStringAsFixed(1), '',
-            Icons.my_location, const Color(0xFF14B8A6)),
-      if (ps.totalUserPts3 > 0)
-        _qStat('Puntos de 3', '${ps.totalUserPts3}', '',
-            Icons.add_circle_outline, const Color(0xFF3B82F6)),
-      if (ps.totalUserPts2 > 0)
-        _qStat('Puntos de 2', '${ps.totalUserPts2}', '', Icons.add_circle,
-            const Color(0xFFA855F7)),
-      if (ps.totalUserPts1 > 0)
-        _qStat('Puntos de 1', '${ps.totalUserPts1}', '',
-            Icons.free_cancellation, const Color(0xFFEAB308)),
+      if (pts.perShot > 0)
+        _qStat('Puntos por tiro', pts.perShot.toStringAsFixed(1), ''),
+      if (pts.made3 > 0)
+        _qStat('Puntos de 3', '${pts.made3}', ''),
+      if (pts.made2 > 0)
+        _qStat('Puntos de 2', '${pts.made2}', ''),
+      if (pts.made1 > 0)
+        _qStat('Puntos de 1', '${pts.made1}', ''),
     ];
-    final pts3 = ps.totalUserPts3 * 3;
-    final pts2 = ps.totalUserPts2 * 2;
-    final ptsTl = ps.totalUserPts1;
+    final pts3 = pts.made3 * 3;
+    final pts2 = pts.made2 * 2;
+    final ptsTl = pts.made1;
     final fromBreakdown = pts3 + pts2 + ptsTl;
 
     // 3) Por formato.
@@ -1556,123 +1327,73 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // 4) Tiempo y constancia.
     final tiempo = <Widget>[
       if (g.totalSeconds > 0)
-        _qStat('En la cancha', hours(g.totalSeconds), 'total',
-            Icons.timer_outlined, const Color(0xFF3B82F6)),
-      if (g.monthSeconds > 0)
-        _qStat('Este mes', hours(g.monthSeconds), 'en cancha',
-            Icons.calendar_month, const Color(0xFF3B82F6)),
+        _qStat('En la cancha', hours(g.totalSeconds), ''),
       if (g.avgSessionSeconds > 0)
-        _qStat('Sesión', hours(g.avgSessionSeconds), 'prom', Icons.av_timer,
-            const Color(0xFF06B6D4)),
+        _qStat('Sesión', hours(g.avgSessionSeconds), 'prom'),
       if (g.totalSeconds > 0)
-        _qStat('Constancia', one(g.sessionsPerWeek), 'sesiones/sem',
-            Icons.event_repeat, const Color(0xFF22C55E)),
+        _qStat('Constancia', one(g.sessionsPerWeek), 'sesiones/sem'),
       if (g.gamesPerSession > 0)
-        _qStat('Partidos', one(g.gamesPerSession), 'por sesión',
-            Icons.sports_basketball, AppColors.accent),
+        _qStat('Partidos', one(g.gamesPerSession), 'por sesión'),
       if (g.trainings > 0)
-        _qStat('Entrenamientos', '${g.trainings}', '${g.trainingShare}%',
-            Icons.fitness_center, const Color(0xFFA855F7)),
+        _qStat('Entrenamientos', '${g.trainings}', '${g.trainingShare}%'),
       if (g.favoriteWeekday != null)
         _qStat(
             'Cuándo jugás',
             _cap(days[g.favoriteWeekday! - 1]),
-            g.favoriteBand == null ? '' : 'a la ${g.favoriteBand}',
-            Icons.schedule,
-            const Color(0xFFEAB308)),
+            g.favoriteBand == null ? '' : 'a la ${g.favoriteBand}'),
     ];
 
-    // 5) Este mes contra el anterior.
-    Widget trend(String label, String now, String? before, int dir) {
-      final color = dir > 0
-          ? AppColors.open
-          : (dir < 0 ? AppColors.accentDark : AppColors.white(0.4));
-      final icon = dir > 0
-          ? Icons.arrow_upward
-          : (dir < 0 ? Icons.arrow_downward : Icons.remove);
-      return Expanded(
-        child: Column(
-          children: [
-            Text(label,
-                style: AppText.grotesk(
-                    size: 11.5,
-                    weight: FontWeight.w600,
-                    color: AppColors.white(0.55),
-                    letterSpacing: 0.1)),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(now,
-                    style: AppText.archivo(size: 17, weight: FontWeight.w900)),
-                const SizedBox(width: 4),
-                Icon(icon, size: 13, color: color),
-              ],
-            ),
-            Text(before == null ? 'sin datos antes' : 'antes $before',
-                style: AppText.grotesk(size: 9.5, color: AppColors.white(0.4))),
-          ],
-        ),
-      );
-    }
+    // 5) El mes elegido contra el anterior (en el total no hay con qué).
+    final prev = period.previous;
+    final tm = MonthStats.from(log);
+    final lm = MonthStats.from(prev?.filter(ps.log) ?? const []);
 
-    int cmp(num? a, num? b) =>
-        (a == null || b == null) ? 0 : (a > b ? 1 : (a < b ? -1 : 0));
-    final tm = g.thisMonth, lm = g.lastMonth;
-
+    final empty = !g.hasData && !hasPoints;
     return PressableWidget(
+      scale: 0.99, // el bloque es grande: el 0.95 por defecto se nota demasiado
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const GameStatsScreen()),
+        MaterialPageRoute(builder: (_) => GameStatsScreen(initial: period)),
       ),
       child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppShape.rCard),
-        ),
-        clipBehavior: Clip.antiAlias,
+        color: Colors.transparent,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _cardHeader(
-              Icons.sports_basketball,
+            _statsHeader(
               'Estadísticas de juego',
-              'Tocá para ver tu evolución',
-              afterTitle: GestureDetector(
-                onTap: () => _showGameStatsInfo(context),
-                behavior: HitTestBehavior.opaque,
-                child: Icon(Icons.help_outline,
-                    size: 14, color: AppColors.white(0.4)),
-              ),
+              empty
+                  ? (period.isCurrentMonth()
+                      ? 'Todavía no jugaste este mes. Tu próxima sesión aparece acá.'
+                      : 'No hay sesiones en este período.')
+                  : 'Tocá para ver tu evolución',
+              () => _showGameStatsInfo(context),
               trailing: Icon(Icons.chevron_right,
-                  size: 20, color: AppColors.white(0.3)),
+                  size: 24, color: AppColors.white(0.6)),
             ),
-            const SizedBox(height: 8),
-            if (resumen.isNotEmpty) ..._gridRows(resumen),
+            ..._gridRows(resumen),
             if (puntos.isNotEmpty) ...[
-              hDiv(),
-              subTitle('Puntos'),
+              _hairline(),
+              _statsSubtitle('Puntos'),
               ..._gridRows(puntos),
             ],
             if (fromBreakdown > 0) ...[
-              hDiv(),
+              _hairline(),
               _pointsDistribution(pts3, pts2, ptsTl, fromBreakdown),
             ],
             if (formats.isNotEmpty) ...[
-              hDiv(),
-              subTitle('Por formato'),
-              const SizedBox(height: 4),
+              _hairline(),
+              _statsSubtitle('Por formato'),
               for (final e in formats)
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 44,
+                        width: 54,
                         child: Text('${e.key}v${e.key}',
                             style: AppText.archivo(
-                                size: 14,
+                                size: 17,
                                 weight: FontWeight.w900,
                                 color: e.key == g.favoriteFormat
                                     ? AppColors.accent
@@ -1689,42 +1410,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               '${one(e.value.avgPoints!)} pts/partido',
                           ].join(' · '),
                           style: AppText.grotesk(
-                              size: 12, color: AppColors.white(0.7)),
+                              size: 14, color: AppColors.white(0.8)),
                         ),
                       ),
                     ],
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
             ],
             if (tiempo.isNotEmpty) ...[
-              hDiv(),
-              subTitle('Tiempo y constancia'),
+              _hairline(),
+              _statsSubtitle('Tiempo y constancia'),
               ..._gridRows(tiempo),
             ],
-            if (tm.games > 0 || lm.games > 0) ...[
-              hDiv(),
-              subTitle('Este mes contra el anterior'),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
-                child: Row(
-                  children: [
-                    trend('Partidos', '${tm.games}',
-                        lm.games > 0 ? '${lm.games}' : null,
-                        cmp(tm.games, lm.games)),
-                    trend(
-                        'Efectividad',
-                        tm.winRate == null ? '—' : '${tm.winRate}%',
-                        lm.winRate == null ? null : '${lm.winRate}%',
-                        cmp(tm.winRate, lm.winRate)),
-                    trend(
+            if (prev != null && tm.games > 0 && lm.games > 0) ...[
+              _hairline(),
+              _statsSubtitle('Contra ${prev.label().toLowerCase()}'),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _trend('Partidos', '${tm.games}', '${lm.games}',
+                      _cmp(tm.games, lm.games)),
+                  _trend(
+                      'Efectividad',
+                      tm.winRate == null ? '—' : '${tm.winRate}%',
+                      lm.winRate == null ? null : '${lm.winRate}%',
+                      _cmp(tm.winRate, lm.winRate)),
+                  if (tm.avgPoints != null || lm.avgPoints != null)
+                    _trend(
                         'Pts/partido',
                         tm.avgPoints == null ? '—' : one(tm.avgPoints!),
                         lm.avgPoints == null ? null : one(lm.avgPoints!),
-                        cmp(tm.avgPoints, lm.avgPoints)),
-                  ],
-                ),
+                        _cmp(tm.avgPoints, lm.avgPoints)),
+                ],
               ),
             ],
           ],
@@ -1732,6 +1451,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
+  /// Columna de una comparación con el mes anterior: valor, flecha y el de antes.
+  Widget _trend(String label, String now, String? before, int dir) {
+    final color = dir > 0
+        ? AppColors.resultWin
+        : (dir < 0 ? AppColors.resultLoss : AppColors.white(0.6));
+    final icon = dir > 0
+        ? Icons.arrow_upward
+        : (dir < 0 ? Icons.arrow_downward : Icons.remove);
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: AppText.grotesk(size: 14, color: AppColors.white(0.7))),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(now,
+                    style: AppText.archivo(size: 19, weight: FontWeight.w900)),
+                const SizedBox(width: 4),
+                Icon(icon,
+                    size: 16,
+                    color: color,
+                    semanticLabel: dir > 0
+                        ? 'subió'
+                        : (dir < 0 ? 'bajó' : 'igual')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(before == null ? 'sin datos antes' : 'antes $before',
+              style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
+        ],
+      ),
+    );
+  }
+
+  static int _cmp(num? a, num? b) =>
+      (a == null || b == null) ? 0 : (a > b ? 1 : (a < b ? -1 : 0));
 
   static String _cap(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -1758,24 +1521,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 5),
           Text('$label ${pct(v)}%',
               style: AppText.grotesk(
-                  size: 10,
+                  size: 13,
                   weight: FontWeight.w600,
-                  color: AppColors.white(0.6))),
+                  color: AppColors.white(0.65))),
         ],
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('De dónde vienen tus puntos',
               style: AppText.grotesk(
-                  size: 12,
+                  size: 13,
                   weight: FontWeight.w600,
-                  color: AppColors.white(0.55),
-                  letterSpacing: 0.1)),
+                  color: AppColors.white(0.65))),
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -1789,9 +1551,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             spacing: 16,
             runSpacing: 6,
             children: [
-              legend(c3, '3 pts', pts3),
-              legend(c2, '2 pts', pts2),
-              legend(cTl, '1 pt', ptsTl),
+              legend(c3, 'De 3', pts3),
+              legend(c2, 'De 2', pts2),
+              legend(cTl, 'De 1', ptsTl),
             ],
           ),
         ],
@@ -1804,20 +1566,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return PressableWidget(
       onTap: onTap,
       child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        alignment: Alignment.center,
+        constraints: const BoxConstraints(minHeight: 44),
         color: Colors.transparent,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(label,
                 style: AppText.grotesk(
-                    size: 12.5,
+                    size: 15,
                     weight: FontWeight.w700,
                     color: AppColors.accent)),
             const SizedBox(width: 4),
-            Icon(Icons.expand_more, size: 16, color: AppColors.accent),
+            const Icon(Icons.expand_more, size: 20, color: AppColors.accent),
           ],
         ),
       ),
@@ -1838,25 +1598,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             maxHeight: MediaQuery.of(ctx).size.height * 0.85),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
-                    Text(title,
-                        style: AppText.archivo(size: 18, weight: FontWeight.w800)),
-                    const Spacer(),
-                    PressableWidget(
-                      onTap: () => Navigator.pop(ctx),
-                      child: Icon(Icons.close, color: AppColors.white(0.6)),
-                    ),
+                    Expanded(child: displayTitle(title, size: 32)),
+                    _roundButton(
+                        Icons.close, 'Cerrar', () => Navigator.pop(ctx)),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Column(children: children(ctx)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children(ctx),
+                    ),
                   ),
                 ),
               ],
@@ -1867,13 +1626,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Posiciones de básquet seleccionables (local, cosmético).
   /// Chips de identidad bajo el nombre: título equipado (color de rareza).
   Widget _identityBadges(Profile profile) {
     final hasTitle = profile.title.isNotEmpty;
     if (!hasTitle) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 12),
       child: Wrap(
         spacing: 6,
         runSpacing: 6,
@@ -1889,19 +1647,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Título equipado: etiqueta plana con un tinte de su color de rareza.
   /// Tocarla abre los títulos desbloqueados.
   Widget _titleTag(String title, Color color) {
-    final light = HSLColor.fromColor(color);
-    final fg = light.lightness < 0.6 ? light.withLightness(0.72).toColor() : color;
+    final fg = _legible(color);
     return GestureDetector(
       onTap: _showUnlockedTitles,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(22),
         ),
-        child: Text(title,
-            style: AppText.grotesk(
-                size: 12.5, weight: FontWeight.w700, color: fg)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.workspace_premium, size: 18, color: fg),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.grotesk(
+                      size: 14.5, weight: FontWeight.w700, color: fg)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1938,6 +1707,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     const preview = 5;
     final extra = kAchievements.length - preview;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionCard([
           for (var i = 0; i < kAchievements.length && i < preview; i++)
@@ -1965,14 +1735,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // el set permanente (sobrevive al reinstalar, sembrado desde Notion).
     final badges = context.watch<PlaySessionService>().unlockedBadges;
     final unlocked = badges.contains(a.id) || a.unlocked(s);
-    final color = unlocked ? kGold : AppColors.white(0.35);
-    // Fila plana: el dorado vive en el ícono y el check, sin tile ni borde.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Icon(a.icon, size: 18, color: color),
-          const SizedBox(width: 12),
+          Icon(a.icon,
+              size: 22, color: unlocked ? kGold : AppColors.white(0.5)),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1980,26 +1749,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(a.name,
                     style: AppText.grotesk(
-                        size: 13,
+                        size: 16,
                         weight: FontWeight.w700,
                         color:
-                            unlocked ? AppColors.ink : AppColors.white(0.4))),
-                const SizedBox(height: 1),
-                Text(
-                  a.desc,
-                  style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
-                ),
+                            unlocked ? AppColors.ink : AppColors.white(0.75))),
+                Text(a.desc,
+                    style:
+                        AppText.grotesk(size: 14, color: AppColors.white(0.65))),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
           unlocked
-              ? Icon(Icons.verified, size: 18, color: kGold)
+              ? const Icon(Icons.check_circle,
+                  size: 20, color: kGold, semanticLabel: 'Conseguido')
               : Text('${a.progress(s)}/${a.goal}',
                   style: AppText.grotesk(
-                      size: 12,
+                      size: 14,
                       weight: FontWeight.w700,
-                      color: AppColors.white(0.45))),
+                      color: AppColors.white(0.7))),
         ],
       ),
     );
@@ -2011,6 +1779,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         visibleTitles(context.watch<PlaySessionService>().unlockedBadges);
     final extra = titles.length - preview;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionCard([
           for (var i = 0; i < titles.length && i < preview; i++)
@@ -2046,28 +1815,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .every((id) => badges.contains(id) || (achievementById(id)?.unlocked(s) ?? false));
     final equipped = profile.title == t.name;
     final loggedIn = context.read<Session>().isLoggedIn;
-    // Card retro-pop: papel + borde negro; la rareza vive en el tile del ícono
-    // y en su etiqueta, no en el borde. Equipado se destaca con tinte + sombra.
-    final rarity = t.color;
-    final iconColor = unlocked ? rarity : AppColors.white(0.35);
-    // Fila plana: la rareza vive en el ícono y la etiqueta; equipado se marca
-    // con una barrita de acento a la izquierda (nada de card tintada + sombra).
-    return GestureDetector(
-      onTap: (unlocked && loggedIn) ? () => _toggleTitle(t.name, equipped) : null,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 12, 14, 12),
+    // La rareza vive en el ícono y su etiqueta; el equipado lo dice.
+    final rarity = _legible(t.color);
+    return PressableWidget(
+      onTap:
+          (unlocked && loggedIn) ? () => _toggleTitle(t.name, equipped) : null,
+      scale: 0.98,
+      child: Container(
+        color: Colors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            Container(
-              width: 3,
-              height: 32,
-              color: equipped ? rarity : Colors.transparent,
-            ),
-            const SizedBox(width: 13),
             Icon(unlocked ? Icons.workspace_premium : Icons.lock_outline,
-                size: 18, color: iconColor),
-            const SizedBox(width: 12),
+                size: 22, color: unlocked ? rarity : AppColors.white(0.5)),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2075,57 +1836,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(t.name,
                       style: AppText.grotesk(
-                          size: 13,
+                          size: 16,
                           weight: FontWeight.w700,
                           color: unlocked
                               ? AppColors.ink
-                              : AppColors.white(0.4))),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Text(
-                        t.rarity.label.toUpperCase(),
-                        style: AppText.grotesk(
-                            size: 10,
-                            weight: FontWeight.w800,
-                            color: iconColor,
-                            letterSpacing: 0.06),
-                      ),
-                      Flexible(
-                        child: Text(
-                          ' · ${t.unlockDesc}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                              : AppColors.white(0.75))),
+                  Text.rich(
+                    TextSpan(
+                      text: t.rarity.label,
+                      style: AppText.grotesk(
+                          size: 14,
+                          weight: FontWeight.w700,
+                          color: unlocked ? rarity : AppColors.white(0.65)),
+                      children: [
+                        TextSpan(
+                          text: ' · ${t.unlockDesc}',
                           style: AppText.grotesk(
-                              size: 11, color: AppColors.white(0.45)),
+                              size: 14, color: AppColors.white(0.65)),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             if (equipped)
               Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.check_circle, size: 16, color: rarity),
+                Icon(Icons.check_circle, size: 18, color: rarity),
                 const SizedBox(width: 4),
                 Text('Equipado',
                     style: AppText.grotesk(
-                        size: 11, weight: FontWeight.w700, color: rarity)),
+                        size: 14, weight: FontWeight.w700, color: rarity)),
               ])
             else if (unlocked && loggedIn)
-              Text(
-                'Equipar',
-                style: AppText.grotesk(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: AppColors.accent,
-                ).copyWith(
-                  decoration: TextDecoration.underline,
-                  decorationColor: AppColors.accent,
-                ),
-              ),
+              Text('Equipar',
+                  style: AppText.grotesk(
+                      size: 14,
+                      weight: FontWeight.w700,
+                      color: AppColors.accent)),
           ],
         ),
       ),
@@ -2151,6 +1902,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final shown = _historyShown.clamp(0, log.length);
     final rest = log.length - shown;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionCard([
           for (var i = 0; i < shown; i++) _historyRow(log[i]),
@@ -2179,14 +1931,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _historyRow(PlaySession s) {
     final (color, label) = _resultStyle(s.displayResult);
     final healthOn = context.read<PlaySessionService>().healthEnabled;
-    final hasUserStats = s.userPts3 != null || s.userPts2 != null || s.userPts1 != null;
-    // Fila plana: el resultado es un dot+etiqueta de color, sin card tintada
-    // ni chip con borde.
-    return GestureDetector(
+    final muted = AppText.grotesk(size: 14, color: AppColors.white(0.7));
+    // Puntos por valor de tiro, si los cargó.
+    final shots = [
+      if ((s.userPts3 ?? 0) > 0) '${s.userPts3} de 3',
+      if ((s.userPts2 ?? 0) > 0) '${s.userPts2} de 2',
+      if ((s.userPts1 ?? 0) > 0) '${s.userPts1} de 1',
+    ];
+    return PressableWidget(
       onTap: () => _showMatchDetail(s),
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      scale: 0.98,
+      child: Container(
+        color: Colors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
             Expanded(
@@ -2198,77 +1955,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     s.courtName.isEmpty ? 'Cancha' : s.courtName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(size: 13, weight: FontWeight.w600),
+                    style: AppText.grotesk(size: 16, weight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      _flatChip(color, label),
-                      Text(
-                        // Con varios partidos el marcador va a la vista: un
-                        // "VICTORIA" solo no dice de dónde salió.
-                        '  ·  ${_marcador(s)}${PlaySessionService.fmt(s.seconds)}  ·  ${_fmtDate(s.endedAtMillis)}',
-                        style: AppText.grotesk(
-                            size: 11, color: AppColors.white(0.45)),
-                      ),
-                      // Esperando que el reloj sincronice. SOLO mientras la
-                      // ventana sigue abierta: con `healthIncomplete` a secas se
-                      // encenderían todas las filas viejas (y las anteriores a
-                      // conectar Salud) y el indicador no significaría nada.
-                      if (healthOn && s.healthPending) ...[
-                        const SizedBox(width: 6),
-                        Icon(Icons.hourglass_empty,
-                            size: 11, color: AppColors.accent),
-                      ],
-                    ],
-                  ),
-                  if (hasUserStats) ...[
-                    const SizedBox(height: 4),
-                    Row(
+                  const SizedBox(height: 2),
+                  // Con varios partidos el marcador va a la vista: "Victoria"
+                  // solo no dice de dónde salió.
+                  Text.rich(
+                    TextSpan(
+                      text: label,
+                      style: AppText.grotesk(
+                          size: 14, weight: FontWeight.w700, color: color),
                       children: [
-                        if (s.userPts3 != null && s.userPts3! > 0)
-                          _userStatChip('de 3', s.userPts3!),
-                        if (s.userPts3 != null && s.userPts3! > 0 &&
-                            s.userPts2 != null && s.userPts2! > 0)
-                          const SizedBox(width: 6),
-                        if (s.userPts2 != null && s.userPts2! > 0)
-                          _userStatChip('de 2', s.userPts2!),
-                        if ((s.userPts3 != null && s.userPts3! > 0 ||
-                            s.userPts2 != null && s.userPts2! > 0) &&
-                            s.userPts1 != null && s.userPts1! > 0)
-                          const SizedBox(width: 6),
-                        if (s.userPts1 != null && s.userPts1! > 0)
-                          _userStatChip('de 1', s.userPts1!),
+                        TextSpan(
+                          text:
+                              '  ·  ${_marcador(s)}${PlaySessionService.fmt(s.seconds)}',
+                          style: muted,
+                        ),
+                        // Esperando que el reloj sincronice. SOLO mientras la
+                        // ventana sigue abierta: con `healthIncomplete` a secas
+                        // se encenderían todas las filas viejas (y las
+                        // anteriores a conectar Salud) y no significaría nada.
+                        if (healthOn && s.healthPending)
+                          const WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(Icons.hourglass_empty,
+                                  size: 14, color: AppColors.accent),
+                            ),
+                          ),
                       ],
                     ),
-                  ],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    [_fmtDate(s.endedAtMillis), if (shots.isNotEmpty) shots.join(', ')]
+                        .join('  ·  '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            if (s.points > 0) ...[
-              Text('+${s.points}',
-                  style: AppText.archivo(
-                      size: 14,
-                      weight: FontWeight.w900,
-                      color: AppColors.accent)),
-              const SizedBox(width: 1),
-              Text('EXP',
-                  style:
-                      AppText.grotesk(size: 10, color: AppColors.white(0.45))),
-              const SizedBox(width: 6),
-            ],
+            if (s.points > 0)
+              Text('+${s.points} EXP',
+                  style: AppText.archivo(size: 14, weight: FontWeight.w800)),
             // Borrar: su propia zona de toque, así no abre el detalle.
-            GestureDetector(
-              onTap: () => _confirmDeleteSession(s),
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(Icons.delete_outline,
-                    size: 18, color: AppColors.white(0.4)),
+            Semantics(
+              button: true,
+              label: 'Eliminar sesión de juego',
+              child: GestureDetector(
+                onTap: () => _confirmDeleteSession(s),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.centerRight,
+                  child: Icon(Icons.delete_outline,
+                      size: 20, color: AppColors.white(0.6)),
+                ),
               ),
             ),
-            Icon(Icons.chevron_right, size: 18, color: AppColors.white(0.35)),
           ],
         ),
       ),
@@ -2297,14 +2047,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancelar',
-                style: AppText.grotesk(size: 13, color: AppColors.white(0.5))),
+                style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('Eliminar',
                 style: AppText.grotesk(
                     size: 13,
-                    color: const Color(0xFFEF4444),
+                    color: AppColors.resultLoss,
                     weight: FontWeight.w700)),
           ),
         ],
@@ -2315,26 +2065,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Sesión eliminada', style: AppText.grotesk(size: 13)),
+        content: Text('Sesión eliminada', style: AppText.grotesk(size: 14, color: AppColors.onAccent)),
         backgroundColor: AppColors.accent,
       ),
     );
   }
-
-  Widget _userStatChip(String label, int value) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: AppColors.white(0.08),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
-          '$value $label',
-          style: AppText.grotesk(
-              size: 10,
-              weight: FontWeight.w600,
-              color: AppColors.white(0.55)),
-        ),
-      );
 
   /// Modal con el detalle de un partido: cancha (imagen + rating), resultado,
   /// fecha, hora, duración y puntos. Usa solo datos ya disponibles (el
@@ -2354,16 +2089,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   (Color, String) _resultStyle(PlayResult? r) {
     switch (r) {
       case PlayResult.win:
-        return (AppColors.resultWin, 'VICTORIA');
+        return (AppColors.resultWin, 'Victoria');
       case PlayResult.loss:
-        return (AppColors.resultLoss, 'DERROTA');
+        return (AppColors.resultLoss, 'Derrota');
       case PlayResult.tie:
-        return (AppColors.white(0.7), 'EMPATE');
+        return (AppColors.white(0.7), 'Empate');
       case PlayResult.training:
-        return (AppColors.resultTraining, 'ENTREN.');
+        return (AppColors.resultTraining, 'Entrenamiento');
       case PlayResult.notCounted:
       case null:
-        return (AppColors.white(0.45), 'S/INFO');
+        return (AppColors.white(0.65), 'Sin resultado');
     }
   }
 
@@ -2379,20 +2114,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _favoriteCard(Court c) {
-    // Fila plana dentro de la card de sección (la imagen conserva su clip).
     return PressableWidget(
       onTap: () => widget.onSelectCourt?.call(c.id),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      scale: 0.98,
+      child: Container(
+        color: Colors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
             CourtImage(
               url: c.img,
-              width: 52,
-              height: 52,
-              borderRadius: BorderRadius.circular(AppShape.rBtn),
+              width: 72,
+              height: 56,
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2402,25 +2138,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     c.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.archivo(size: 14, weight: FontWeight.w800),
+                    style: AppText.grotesk(size: 16, weight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 2),
                   Text(
                     dotJoin([c.area, c.type]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(size: 11, color: AppColors.white(0.5)),
+                    style:
+                        AppText.grotesk(size: 14, color: AppColors.white(0.7)),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             // El rating viene con el catálogo: sin llamada por favorito.
-            RatingBadge(value: c.reviews > 0 ? c.rating : null, size: 11),
-            const SizedBox(width: 10),
-            PressableWidget(
-              onTap: () => context.read<FavoritesProvider>().toggle(c.id),
-              child: Icon(Icons.favorite, size: 18, color: AppColors.accent),
+            RatingBadge(
+                value: c.reviews > 0 ? c.rating : null,
+                size: 13,
+                color: AppColors.ink),
+            Semantics(
+              button: true,
+              label: 'Quitar de favoritos',
+              child: GestureDetector(
+                onTap: () => context.read<FavoritesProvider>().toggle(c.id),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.centerRight,
+                  child: const Icon(Icons.favorite,
+                      size: 20, color: AppColors.accent),
+                ),
+              ),
             ),
           ],
         ),
@@ -2430,38 +2179,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Estado vacío plano: solo texto atenuado, sin box (regla anti-cajas).
   Widget _emptyCard(String text) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
-      child: Text(
-        text,
-        style: AppText.grotesk(size: 12.5, color: AppColors.white(0.35)),
-      ),
-    );
+    return Text(text,
+        style: AppText.grotesk(
+            size: 15, color: AppColors.white(0.7), height: 1.35));
   }
 
   /// Divider fino entre filas de una sección (reemplaza el borde por item).
-  Widget _hairline() => Container(height: 1, color: AppColors.white(0.06));
+  Widget _hairline() => Container(height: 1, color: AppColors.white(0.1));
 
-  /// Contenedor único por sección: fill sutil, sin borde ni sombra dura. Las
-  /// filas van adentro separadas por hairlines — un solo nivel de "caja" por
-  /// sección en vez de N cards bordeadas.
-  Widget _sectionCard(List<Widget> children) {
-    final kids = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
-      if (i > 0) kids.add(_hairline());
-      kids.add(children[i]);
-    }
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: kids),
-    );
-  }
+  /// Filas de una sección, separadas por líneas finas y sin caja: la sección ya
+  /// la marcan el título y el aire.
+  Widget _sectionCard(List<Widget> children) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) _hairline(),
+            c,
+          ],
+        ],
+      );
 
   /// Estado plano: puntito de color + etiqueta en color, sin fondo ni borde
   /// (mismo lenguaje que el detalle de partido).
@@ -2477,10 +2213,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(width: 6),
         Text(label,
             style: AppText.grotesk(
-                size: 10,
+                size: 13,
                 weight: FontWeight.w800,
-                color: color,
-                letterSpacing: 0.06)),
+                color: color)),
       ],
     );
   }
@@ -2495,7 +2230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (changed == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Perfil actualizado', style: AppText.grotesk(size: 13)),
+          content: Text('Perfil actualizado', style: AppText.grotesk(size: 14, color: AppColors.onAccent)),
           backgroundColor: AppColors.accent,
         ),
       );
@@ -2503,8 +2238,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _editClanBadge(BuildContext context, Profile profile) async {
-    final changed = await showDialog<bool>(
+    // Hoja desde abajo (antes salía por `showDialog`, sin Material debajo).
+    final changed = await showModalBottomSheet<bool>(
       context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (_) => _ClanBadgeDialog(
         currentClan: profile.clan,
         currentColor: profile.avatarColor,
@@ -2517,7 +2255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (changed == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Insignia actualizada', style: AppText.grotesk(size: 13)),
+          content: Text('Insignia actualizada', style: AppText.grotesk(size: 14, color: AppColors.onAccent)),
           backgroundColor: AppColors.accent,
         ),
       );
@@ -2529,7 +2267,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final history = ps.streakHistory;
     await showDialog<void>(
       context: context,
-      // El fondo/forma los pone el dialogTheme global (neobrutalista).
+      // El fondo/forma los pone el dialogTheme global.
       builder: (_) => AlertDialog(
         scrollable: true,
         title: Text('Tus rachas',
@@ -2552,7 +2290,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 12),
             if (history.isEmpty)
               Text('Todavía no cerraste ninguna racha.',
-                  style: AppText.grotesk(size: 12, color: AppColors.white(0.5)))
+                  style: AppText.grotesk(size: 13, color: AppColors.white(0.65)))
             else
               for (final s in history)
                 Padding(
@@ -2573,7 +2311,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Text(
                         'Hasta: ${_fmtDate(s.endedAtMillis)}',
                         style: AppText.grotesk(
-                            size: 12, color: AppColors.white(0.6)),
+                            size: 13, color: AppColors.white(0.65)),
                       ),
                     ],
                   ),
@@ -2679,13 +2417,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         ]),
         const SizedBox(height: 16),
-        Text('LEGAL',
-            style: AppText.grotesk(
-                size: 11,
-                weight: FontWeight.w700,
-                color: AppColors.white(0.4),
-                letterSpacing: 0.1)),
-        const SizedBox(height: 8),
+        Text('Legal',
+            style: AppText.archivo(size: 15, weight: FontWeight.w800)),
+        const SizedBox(height: 4),
         _sectionCard([
           _settingsRow(
             ctx,
@@ -2726,26 +2460,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Navigator.pop(ctx);
             _confirmDeleteAccount(context);
           },
+          scale: 0.98,
           child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(AppShape.rCard),
-            ),
+            height: 48,
+            color: Colors.transparent,
             child: Row(
               children: [
-                Icon(Icons.delete_forever_outlined,
-                    size: 18, color: AppColors.accentDark),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('Eliminar cuenta',
-                      style: AppText.grotesk(
-                          size: 14,
-                          weight: FontWeight.w600,
-                          color: AppColors.accentDark)),
-                ),
-                Icon(Icons.chevron_right, size: 18, color: AppColors.white(0.4)),
+                const Icon(Icons.delete_forever_outlined,
+                    size: 20, color: AppColors.resultLoss),
+                const SizedBox(width: 14),
+                Text('Eliminar cuenta',
+                    style: AppText.grotesk(
+                        size: 16,
+                        weight: FontWeight.w700,
+                        color: AppColors.resultLoss)),
               ],
             ),
           ),
@@ -2773,7 +2501,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancelar',
-                style: AppText.grotesk(size: 13, color: AppColors.white(0.6))),
+                style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -2781,7 +2509,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: AppText.grotesk(
                     size: 13,
                     weight: FontWeight.w800,
-                    color: AppColors.accentDark)),
+                    color: AppColors.resultLoss)),
           ),
         ],
       ),
@@ -2843,8 +2571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return [
         // Sección: Fondo del perfil.
         Text('Fondo del perfil',
-            style: AppText.grotesk(
-                size: 13, weight: FontWeight.w700, color: AppColors.white(0.6))),
+            style: AppText.archivo(size: 15, weight: FontWeight.w800)),
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
@@ -2865,10 +2592,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       color: e.value,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppColors.ink,
-                        width: (currentBg.isEmpty ? 'charcoal' : currentBg) == e.key
-                            ? 3
-                            : 1.5,
+                        color: (currentBg.isEmpty ? 'charcoal' : currentBg) ==
+                                e.key
+                            ? AppColors.accent
+                            : AppColors.white(0.25),
+                        width: 2,
                       ),
                     ),
                     child: (currentBg.isEmpty ? 'charcoal' : currentBg) == e.key
@@ -2886,25 +2614,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 20),
         // Sección: Pantalla de inicio.
         Text('Pantalla de inicio',
-            style: AppText.grotesk(
-                size: 13, weight: FontWeight.w700, color: AppColors.white(0.6))),
+            style: AppText.archivo(size: 15, weight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text('Qué pestaña se abre al iniciar la app',
-            style: AppText.grotesk(size: 11, color: AppColors.white(0.4))),
+            style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
         const SizedBox(height: 10),
-        // Opciones planas dentro de una sola card con hairlines; la elegida se
-        // marca con tinte + acento (sin borde por opción).
         _sectionCard([
           for (final opt in tabOptions)
             GestureDetector(
               onTap: () => ctx.read<Session>().setDefaultTab(opt.$1),
               behavior: HitTestBehavior.opaque,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                color: currentTab == opt.$1
-                    ? AppColors.accent.withAlpha(18)
-                    : Colors.transparent,
+                height: 50,
+                color: Colors.transparent,
                 child: Row(
                   children: [
                     Icon(opt.$3,
@@ -2916,14 +2638,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Expanded(
                       child: Text(opt.$2,
                           style: AppText.grotesk(
-                              size: 14,
-                              weight: FontWeight.w600,
+                              size: 16,
+                              weight: FontWeight.w700,
                               color: currentTab == opt.$1
                                   ? AppColors.accent
                                   : AppColors.ink)),
                     ),
                     if (currentTab == opt.$1)
-                      Icon(Icons.check_circle, size: 18, color: AppColors.accent),
+                      const Icon(Icons.check_circle,
+                          size: 20, color: AppColors.accent),
                   ],
                 ),
               ),
@@ -2937,16 +2660,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _settingsRow(BuildContext ctx, IconData icon, String title,
       String subtitle, VoidCallback onTap,
       {bool trailingOn = false}) {
-    // Fila plana (va dentro de una _sectionCard con hairlines).
+    // Fila plana (va dentro de una _sectionCard).
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding: const EdgeInsets.symmetric(vertical: 13),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppColors.accent),
-            const SizedBox(width: 12),
+            Icon(icon, size: 20, color: AppColors.white(0.8)),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2954,14 +2677,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(title,
                       style:
-                          AppText.grotesk(size: 14, weight: FontWeight.w600)),
-                  const SizedBox(height: 2),
+                          AppText.grotesk(size: 16, weight: FontWeight.w700)),
                   Text(subtitle,
                       style: AppText.grotesk(
-                          size: 11,
+                          size: 14,
                           color: trailingOn
                               ? AppColors.open
-                              : AppColors.white(0.5))),
+                              : AppColors.white(0.65))),
                 ],
               ),
             ),
@@ -2979,7 +2701,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!requireOnline(context)) return;
     final ok = await showDialog<bool>(
       context: context,
-      // El fondo/forma los pone el dialogTheme global (neobrutalista).
+      // El fondo/forma los pone el dialogTheme global.
       builder: (ctx) => AlertDialog(
         title: Text('Cerrar sesión', style: AppText.archivo(size: 18, weight: FontWeight.w800)),
         content: Text('¿Querés salir de tu cuenta?',
@@ -2987,7 +2709,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancelar', style: AppText.grotesk(size: 13, color: AppColors.white(0.6))),
+            child: Text('Cancelar', style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -3004,6 +2726,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await runBusy(context, () => session.logout());
     }
   }
+}
+
+/// Aclara un color de rareza oscuro (azul, violeta) para que se lea como texto
+/// sobre el fondo.
+Color _legible(Color c) {
+  final h = HSLColor.fromColor(c);
+  return h.lightness < 0.6 ? h.withLightness(0.72).toColor() : c;
 }
 
 /// Un amigo para el ranking: identidad + su total acumulado (para el modo Total).
@@ -3136,7 +2865,7 @@ class _RankingSheetState extends State<_RankingSheet> {
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.dark(
             primary: AppColors.accent,
-            onPrimary: Colors.white,
+            onPrimary: AppColors.onAccent,
             surface: AppColors.bgElev,
             onSurface: AppColors.ink,
           ),
@@ -3339,48 +3068,36 @@ class _RankingSheetState extends State<_RankingSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Ranking',
-                style: AppText.archivo(size: 20, weight: FontWeight.w900)),
-            const SizedBox(height: 6),
-            Text(
-                _staleAt[_cacheKey(_period)] == null
-                    ? _subtitle(_period)
-                    : '${_subtitle(_period)} · sin conexión, datos de las '
-                        '${_staleAt[_cacheKey(_period)]!.hour.toString().padLeft(2, '0')}:'
-                        '${_staleAt[_cacheKey(_period)]!.minute.toString().padLeft(2, '0')}',
-                textAlign: TextAlign.center,
-                style: AppText.grotesk(size: 12, color: AppColors.white(0.4))),
-            const SizedBox(height: 14),
-            // Selector de período (solo si hay historial en Notion).
-            if (_periodsAvailable) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _periodChip('Semana', _RankPeriod.week),
-                    const SizedBox(width: 8),
-                    _periodChip('Mes', _RankPeriod.month),
-                    const SizedBox(width: 8),
-                    _periodChip('Total', _RankPeriod.total),
-                    const SizedBox(width: 8),
-                    _periodChip('Temporada', _RankPeriod.season),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  displayTitle('Ranking', size: 32),
+                  const SizedBox(height: 2),
+                  Text(
+                      _staleAt[_cacheKey(_period)] == null
+                          ? _subtitle(_period)
+                          : '${_subtitle(_period)} · sin conexión, datos de las '
+                              '${_staleAt[_cacheKey(_period)]!.hour.toString().padLeft(2, '0')}:'
+                              '${_staleAt[_cacheKey(_period)]!.minute.toString().padLeft(2, '0')}',
+                      style: AppText.grotesk(
+                          size: 14, color: AppColors.white(0.7))),
+                ],
               ),
-              // El rango a medida necesita consultar al servidor.
-              if (!context.select<Session, bool>((s) => s.offline)) ...[
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _periodChip(_customRangeLabel, _RankPeriod.custom),
-                    ],
-                  ),
-                ),
-              ],
+            ),
+            const SizedBox(height: 14),
+            // Selector de período (solo si hay backend con historial).
+            if (_periodsAvailable) ...[
+              PillBar(items: [
+                _periodPill('Semana', _RankPeriod.week),
+                _periodPill('Mes', _RankPeriod.month),
+                _periodPill('Total', _RankPeriod.total),
+                _periodPill('Temporada', _RankPeriod.season),
+                // El rango a medida necesita consultar al servidor.
+                if (!context.select<Session, bool>((s) => s.offline))
+                  _periodPill(_customRangeLabel, _RankPeriod.custom),
+              ]),
               const SizedBox(height: 14),
             ],
             // Lista de ranking: una página por período, deslizable.
@@ -3419,45 +3136,25 @@ class _RankingSheetState extends State<_RankingSheet> {
       child: Column(
         children: [
           if (p == _RankPeriod.season) const SeasonBanner(compact: true),
-          // Una sola card con filas planas separadas por hairlines.
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(AppShape.rCard),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < entries.length; i++) ...[
-                  if (i > 0)
-                    Container(height: 1, color: AppColors.white(0.06)),
-                  _rankRow(i, entries[i]),
-                ],
-              ],
-            ),
-          ),
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0) Container(height: 1, color: AppColors.white(0.1)),
+            _rankRow(i, entries[i]),
+          ],
         ],
       ),
     );
   }
 
   String get _customRangeLabel {
-    if (_customFrom == null || _customTo == null) return '\u{1F4C5} Rango';
-    return '\u{1F4C5} ${_fmtShort(_customFrom!)} — ${_fmtShort(_customTo!)}';
+    if (_customFrom == null || _customTo == null) return 'Elegir fechas';
+    return '${_fmtShort(_customFrom!)} al ${_fmtShort(_customTo!)}';
   }
 
-  Widget _periodChip(String label, _RankPeriod p) => AppChip(
+  PillItem _periodPill(String label, _RankPeriod p) => (
         label: label,
         active: _period == p,
-        // La temporada lleva trofeo: es el eje competitivo que se reinicia.
-        icon: p == _RankPeriod.season ? '\u{1F3C6}' : null,
-        onTap: () async {
-          if (p == _RankPeriod.custom) {
-            await _pickCustomRange();
-          } else {
-            _select(p);
-          }
-        },
+        onTap: () =>
+            p == _RankPeriod.custom ? _pickCustomRange() : _select(p),
       );
 
   Widget _rankRow(int i, _RankEntry e) {
@@ -3472,64 +3169,51 @@ class _RankingSheetState extends State<_RankingSheet> {
             : i == 2
                 ? bronze
                 : null;
-    // Fila plana: "vos" se marca solo con tinte de acento, sin borde.
+    // "Vos" se marca con el acento en nombre y puntos.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      color: e.isMe ? AppColors.accent.withAlpha(18) : Colors.transparent,
+      constraints: const BoxConstraints(minHeight: 60),
       child: Row(
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: medal != null
-                ? BoxDecoration(
-                    color: medal.withAlpha(30), shape: BoxShape.circle)
-                : null,
-            child: Text(
-              '${i + 1}',
-              style: AppText.archivo(
-                size: medal != null ? 14 : 13,
-                weight: FontWeight.w900,
-                color: medal ?? AppColors.white(0.4),
-              ),
+          SizedBox(
+            width: 38,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('${i + 1}',
+                  style: AppText.display(
+                      size: 24, color: medal ?? AppColors.white(0.65))),
             ),
           ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  e.name,
+                  e.isMe ? '${e.name} (vos)' : e.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.grotesk(
-                    size: 13,
+                    size: 16,
                     weight: FontWeight.w700,
                     color: e.isMe ? AppColors.accent : AppColors.ink,
                   ),
                 ),
                 if (e.handle.isNotEmpty)
-                  Text(
-                    e.handle,
-                    style: AppText.grotesk(
-                      size: 10,
-                      color: AppColors.white(0.4),
-                    ),
-                  ),
+                  Text(e.handle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.grotesk(
+                          size: 14, color: AppColors.white(0.65))),
               ],
             ),
           ),
-          Text('${e.points}',
+          const SizedBox(width: 12),
+          Text('${e.points} EXP',
               style: AppText.archivo(
                   size: 15,
                   weight: FontWeight.w800,
                   color: e.isMe ? AppColors.accent : AppColors.ink)),
-          const SizedBox(width: 4),
-          Text('EXP',
-              style:
-                  AppText.grotesk(size: 10, color: AppColors.white(0.35))),
         ],
       ),
     );
@@ -3539,7 +3223,7 @@ class _RankingSheetState extends State<_RankingSheet> {
 /// Pestaña de amigos: buscar por handle, agregar (sin aceptación) y listar.
 class _FriendsTab extends StatefulWidget {
   final Profile profile;
-  const _FriendsTab({required this.profile});
+  const _FriendsTab({super.key, required this.profile});
 
   @override
   State<_FriendsTab> createState() => _FriendsTabState();
@@ -3602,7 +3286,7 @@ class _FriendsTabState extends State<_FriendsTab> {
           _snack('${found.handle} ya está en tus amigos');
         } else {
           await _service.addFriend(_ownerEmail, found);
-          AnalyticsService.event('friend_add');
+          AnalyticsService.event('friend_add', {'method': 'handle'});
           _searchCtrl.clear();
           _snack('¡Agregaste a ${found.name}!');
           _refresh();
@@ -3637,6 +3321,12 @@ class _FriendsTabState extends State<_FriendsTab> {
     );
   }
 
+  Future<void> _showQr() async {
+    if (!requireOnline(context)) return;
+    final added = await showFriendQrSheet(context, widget.profile);
+    if (added && mounted) _refresh();
+  }
+
   void _inviteFriend() {
     Share.share(
       'Quiero invitarte a formar parte de la comunidad de 1of1 🏀\n'
@@ -3656,24 +3346,23 @@ class _FriendsTabState extends State<_FriendsTab> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    // Search bar protagonista: sólida y con borde claro franco.
-                    color: AppColors.glass,
+                    color: AppColors.white(0.08),
                     borderRadius: BorderRadius.circular(AppShape.rBtn),
-                    border: Border.all(color: AppColors.line, width: 1),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.alternate_email, size: 16, color: AppColors.white(0.4)),
+                      Icon(Icons.search, size: 20, color: AppColors.white(0.65)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: _searchCtrl,
-                          style: AppText.grotesk(size: 14),
+                          style: AppText.grotesk(size: 15),
                           cursorColor: AppColors.accent,
                           onSubmitted: (_) => _add(),
                           decoration: InputDecoration(
-                            hintText: 'Buscar por handle (ej. mateo.r)',
-                            hintStyle: AppText.grotesk(size: 13.5, color: AppColors.white(0.35)),
+                            hintText: 'Buscar por handle',
+                            hintStyle: AppText.grotesk(
+                                size: 15, color: AppColors.white(0.65)),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -3684,41 +3373,41 @@ class _FriendsTabState extends State<_FriendsTab> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              PressableWidget(
-                onTap: _inviteFriend,
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.glass,
-                    borderRadius: BorderRadius.circular(AppShape.rBtn),
-                    border: Border.all(color: AppColors.line, width: 1),
-                  ),
-                  child: Icon(Icons.share_outlined, color: AppColors.white(0.6), size: 20),
-                ),
-              ),
-              const SizedBox(width: 10),
-              PressableWidget(
-                onTap: _adding ? null : _add,
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    // Acento plano + borde negro (sin degradado).
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppShape.rBtn),
-                    border: Border.all(color: AppColors.line, width: 1),
-                  ),
-                  child: _adding
-                      ? const Padding(
-                          padding: EdgeInsets.all(14),
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.person_add_alt_1, color: Colors.white, size: 20),
-                ),
-              ),
+              const SizedBox(width: 8),
+              _roundAction(Icons.share_outlined, 'Invitar a la app',
+                  _inviteFriend),
+              const SizedBox(width: 8),
+              _roundAction(Icons.person_add_alt_1, 'Agregar amigo',
+                  _adding ? null : _add,
+                  primary: true, busy: _adding),
             ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Semantics(
+            button: true,
+            child: PressableWidget(
+              onTap: _showQr,
+              child: Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.white(0.08),
+                  borderRadius: BorderRadius.circular(AppShape.rBtn),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.qr_code_2, size: 22, color: AppColors.ink),
+                    const SizedBox(width: 10),
+                    Text('Mostrar mi QR',
+                        style: AppText.grotesk(
+                            size: 15, weight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -3741,46 +3430,73 @@ class _FriendsTabState extends State<_FriendsTab> {
                   .where((f) => !blocked.isBlocked(f.friendEmail))
                   .toList();
               if (friends.isEmpty) {
-                // Estado vacío plano: solo texto, sin box.
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Text(
-                      'Todavía no agregaste amigos. Buscá su handle arriba y agregalos',
-                      style: AppText.grotesk(
-                          size: 12.5, color: AppColors.white(0.35)),
-                    ),
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Todavía no agregaste amigos',
+                          style: AppText.archivo(
+                              size: 18, weight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Mostrale tu QR a quien tengas al lado, o buscá su '
+                        'handle acá arriba. Si está lejos y no tiene la app, '
+                        'mandale la invitación.',
+                        style: AppText.grotesk(
+                            size: 15,
+                            color: AppColors.white(0.7),
+                            height: 1.4),
+                      ),
+                      const SizedBox(height: 18),
+                      PressableWidget(
+                        onTap: _inviteFriend,
+                        child: primaryButton('Invitar a un amigo'),
+                      ),
+                    ],
                   ),
                 );
               }
-              // Una sola card con filas planas separadas por hairlines.
-              return ListView(
+              return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 180),
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.card,
-                      borderRadius: BorderRadius.circular(AppShape.rCard),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < friends.length; i++) ...[
-                          if (i > 0)
-                            Container(
-                                height: 1, color: AppColors.white(0.06)),
-                          _friendCard(friends[i]),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                itemCount: friends.length,
+                separatorBuilder: (_, _) =>
+                    Container(height: 1, color: AppColors.white(0.1)),
+                itemBuilder: (_, i) => _friendCard(friends[i]),
               );
             },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _roundAction(IconData icon, String label, VoidCallback? onTap,
+      {bool primary = false, bool busy = false}) {
+    final fg = primary ? AppColors.onAccent : AppColors.ink;
+    return Semantics(
+      button: true,
+      label: label,
+      child: PressableWidget(
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: primary ? AppColors.accent : AppColors.white(0.08),
+            shape: BoxShape.circle,
+          ),
+          child: busy
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child:
+                      CircularProgressIndicator(strokeWidth: 2, color: fg),
+                )
+              : Icon(icon, color: fg, size: 20),
+        ),
+      ),
     );
   }
 
@@ -3822,7 +3538,7 @@ class _FriendsTabState extends State<_FriendsTab> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.grotesk(
-                        size: 11,
+                        size: 13,
                         weight: FontWeight.w600,
                         color: AppColors.open),
                   )
@@ -3864,7 +3580,7 @@ class _FriendsTabState extends State<_FriendsTab> {
               '$label · ${_fmtDateTime(at)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppText.grotesk(size: 11, color: AppColors.white(0.45)),
+              style: AppText.grotesk(size: 13, color: AppColors.white(0.65)),
             ),
           ),
         ],
@@ -3888,13 +3604,11 @@ class _FriendsTabState extends State<_FriendsTab> {
     final useImage = !hasClan && (fp?.avatar ?? '').isNotEmpty;
     final label = hasClan ? fp!.clan.trim().toUpperCase() : initial;
     final inner = Container(
-      width: 44,
-      height: 44,
+      width: 52,
+      height: 52,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        // Avatar de amigo: plano, borde negro y sombra dura chica.
         borderRadius: BorderRadius.circular(AppShape.rBtn),
-        border: Border.all(color: AppColors.line, width: 1),
         color: color, // fondo si la foto no carga (sin red)
         image: useImage
             ? DecorationImage(
@@ -3902,7 +3616,6 @@ class _FriendsTabState extends State<_FriendsTab> {
                 fit: BoxFit.cover,
                 onError: (_, _) {})
             : null,
-        boxShadow: AppFx.hardShadow(offset: const Offset(2, 2)),
       ),
       child: useImage
           ? null
@@ -3930,61 +3643,42 @@ class _FriendsTabState extends State<_FriendsTab> {
     final friendTitle = fp?.title ?? '';
     final friendClan = fp?.clan ?? '';
     final friendLevel = (fp?.level ?? '').isEmpty ? '1' : fp!.level;
-    // Fila plana (va dentro de la card única con hairlines).
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
           _friendAvatar(initial, fp),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        f.friendName.isEmpty ? f.friendHandle : f.friendName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.archivo(size: 15, weight: FontWeight.w700),
-                      ),
-                    ),
-                    if (friendClan.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Text('[$friendClan]',
-                          style: AppText.grotesk(
-                              size: 11,
-                              weight: FontWeight.w800,
-                              color: AppColors.accent)),
-                    ],
-                    const SizedBox(width: 6),
-                    // Nivel plano pegado al nombre (sin chip bordeado).
-                    Text('NV $friendLevel',
-                        style: AppText.grotesk(
-                            size: 10,
-                            weight: FontWeight.w800,
-                            color: AppColors.accent,
-                            letterSpacing: 0.06)),
-                  ],
+                Text(
+                  f.friendName.isEmpty ? f.friendHandle : f.friendName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.grotesk(size: 17, weight: FontWeight.w700),
                 ),
                 Text(
-                  f.friendHandle,
-                  style: AppText.grotesk(size: 12, color: AppColors.white(0.5)),
+                  [
+                    'Nivel $friendLevel',
+                    if (friendClan.isNotEmpty) friendClan,
+                    f.friendHandle,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.grotesk(size: 14, color: AppColors.white(0.7)),
                 ),
                 if (friendTitle.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      friendTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.grotesk(
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: titleByName(friendTitle)?.color ?? kGold),
-                    ),
+                  Text(
+                    friendTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.grotesk(
+                        size: 14,
+                        weight: FontWeight.w700,
+                        color: _legible(
+                            titleByName(friendTitle)?.color ?? kGold)),
                   ),
                 ?presence,
                 ?lastPlayed,
@@ -3994,11 +3688,12 @@ class _FriendsTabState extends State<_FriendsTab> {
           PopupMenuButton<String>(
             padding: EdgeInsets.zero,
             color: AppColors.bgElev,
-            // `child` en vez de `icon` para no heredar los 48px del IconButton.
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child:
-                  Icon(Icons.more_vert, size: 20, color: AppColors.white(0.4)),
+            tooltip: 'Opciones',
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(Icons.more_vert,
+                  size: 22, color: AppColors.white(0.65)),
             ),
             onSelected: (v) {
               switch (v) {
@@ -4134,7 +3829,7 @@ class _EditHandleDialogState extends State<_EditHandleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // El fondo/forma los pone el dialogTheme global (neobrutalista).
+    // El fondo/forma los pone el dialogTheme global.
     return AlertDialog(
       title: Text('Editar perfil',
           style: AppText.archivo(size: 18, weight: FontWeight.w800)),
@@ -4145,14 +3840,13 @@ class _EditHandleDialogState extends State<_EditHandleDialog> {
         children: [
           Text('Handle',
               style: AppText.grotesk(
-                  size: 12, weight: FontWeight.w700, color: AppColors.white(0.6))),
+                  size: 13, weight: FontWeight.w700, color: AppColors.white(0.65))),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: AppColors.bgElev,
+              color: AppColors.white(0.08),
               borderRadius: BorderRadius.circular(AppShape.rBtn),
-              border: Border.all(color: AppColors.white(0.25), width: 1.5),
             ),
             child: Row(
               children: [
@@ -4174,7 +3868,7 @@ class _EditHandleDialogState extends State<_EditHandleDialog> {
                     ],
                     decoration: InputDecoration(
                       hintText: 'tu.handle',
-                      hintStyle: AppText.grotesk(size: 14, color: AppColors.white(0.35)),
+                      hintStyle: AppText.grotesk(size: 14, color: AppColors.white(0.65)),
                       border: InputBorder.none,
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -4189,7 +3883,7 @@ class _EditHandleDialogState extends State<_EditHandleDialog> {
             'Opcional: con tu sexo y tu peso, las calorías estimadas desde el '
             'pulso de tu reloj salen más precisas. Se guardan solo en tu celular.',
             style: AppText.grotesk(
-                size: 11.5, color: AppColors.white(0.5), height: 1.4),
+                size: 13, color: AppColors.white(0.65), height: 1.4),
           ),
           const SizedBox(height: 12),
           BodyFields(
@@ -4200,7 +3894,7 @@ class _EditHandleDialogState extends State<_EditHandleDialog> {
           if (_error != null) ...[
             const SizedBox(height: 10),
             Text(_error!,
-                style: AppText.grotesk(size: 12, color: AppColors.accentDark)),
+                style: AppText.grotesk(size: 13, color: AppColors.resultLoss)),
           ],
         ],
       ),
@@ -4209,7 +3903,7 @@ class _EditHandleDialogState extends State<_EditHandleDialog> {
         TextButton(
           onPressed: _loading ? null : () => Navigator.pop(context, false),
           child: Text('Cancelar',
-              style: AppText.grotesk(size: 13, color: AppColors.white(0.6))),
+              style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
         ),
         TextButton(
           onPressed: _loading ? null : _save,
@@ -4319,12 +4013,8 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
   Widget _sectionLabel(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Text(text.toUpperCase(),
-          style: AppText.grotesk(
-              size: 11,
-              weight: FontWeight.w600,
-              color: AppColors.white(0.4),
-              letterSpacing: 0.08)),
+      child: Text(text,
+          style: AppText.archivo(size: 15, weight: FontWeight.w800)),
     );
   }
 
@@ -4340,7 +4030,8 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: selected
               ? AppColors.accent.withAlpha(50)
@@ -4348,9 +4039,9 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
           borderRadius: BorderRadius.circular(AppShape.rChip),
           border: Border.all(
             color: selected
-                ? AppColors.accent.withAlpha(100)
-                : AppColors.white(0.08),
-            width: 1,
+                ? AppColors.accent
+                : Colors.transparent,
+            width: 1.5,
           ),
         ),
         child: Row(
@@ -4364,7 +4055,7 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
               const SizedBox(width: 2),
               Text('Nv $unlockLevel',
                   style: AppText.grotesk(
-                      size: 10, color: AppColors.white(0.4))),
+                      size: 13, color: AppColors.white(0.65))),
             ],
           ],
         ),
@@ -4407,9 +4098,7 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('Insignia de Clan',
-                        style: AppText.archivo(
-                            size: 20, weight: FontWeight.w800)),
+                    child: displayTitle('Insignia de clan', size: 32),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -4432,22 +4121,7 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppShape.rCard),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        bg,
-                        bg.withAlpha(200),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: bg.withAlpha(80),
-                        blurRadius: 24,
-                        spreadRadius: 0,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    color: bg,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -4497,7 +4171,7 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
                           hintStyle: AppText.archivo(
                               size: 20,
                               weight: FontWeight.w800,
-                              color: AppColors.white(0.2)),
+                              color: AppColors.white(0.65)),
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding:
@@ -4534,20 +4208,12 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
                                         ? Border.all(
                                             color: AppColors.white(0.25))
                                         : null,
-                                    boxShadow: fr.isNone
-                                        ? null
-                                        : [
-                                            BoxShadow(
-                                              color: fr.glow.withAlpha(60),
-                                              blurRadius: 6,
-                                            ),
-                                          ],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(fr.name,
                                     style: AppText.grotesk(
-                                        size: 12, weight: FontWeight.w600)),
+                                        size: 13, weight: FontWeight.w600)),
                               ],
                             ),
                           ),
@@ -4591,7 +4257,7 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
                       const SizedBox(height: 12),
                       Text(_error!,
                           style: AppText.grotesk(
-                              size: 12, color: AppColors.accentDark)),
+                              size: 13, color: AppColors.resultLoss)),
                     ],
                     const SizedBox(height: 24),
                   ],
@@ -4623,7 +4289,7 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
                       ),
                       child: Text('Cancelar',
                           style: AppText.grotesk(
-                              size: 14, color: AppColors.white(0.6))),
+                              size: 14, color: AppColors.white(0.65))),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -4643,13 +4309,13 @@ class _ClanBadgeDialogState extends State<_ClanBadgeDialog> {
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
+                                  strokeWidth: 2, color: AppColors.onAccent),
                             )
                           : Text('Aplicar',
                               style: AppText.grotesk(
                                   size: 14,
                                   weight: FontWeight.w700,
-                                  color: Colors.white)),
+                                  color: AppColors.onAccent)),
                     ),
                   ),
                 ],
@@ -4700,12 +4366,8 @@ class _ColorPickerState extends State<_ColorPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.label.toUpperCase(),
-            style: AppText.grotesk(
-                size: 11,
-                weight: FontWeight.w600,
-                color: AppColors.white(0.4),
-                letterSpacing: 0.08)),
+        Text(widget.label,
+          style: AppText.archivo(size: 15, weight: FontWeight.w800)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
@@ -4722,8 +4384,8 @@ class _ColorPickerState extends State<_ColorPicker> {
                   onTap: unlocked ? () => _select(c.hex) : null,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    width: selected ? 42 : 38,
-                    height: selected ? 42 : 38,
+                    width: 44,
+                    height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: clanColor(c.hex),
@@ -4734,15 +4396,6 @@ class _ColorPickerState extends State<_ColorPicker> {
                             : AppColors.white(0.1),
                         width: selected ? 2.5 : 1,
                       ),
-                      boxShadow: selected
-                          ? [
-                              BoxShadow(
-                                color: clanColor(c.hex).withAlpha(80),
-                                blurRadius: 10,
-                                spreadRadius: 1,
-                              ),
-                            ]
-                          : null,
                     ),
                     child: !unlocked
                         ? Icon(Icons.lock_rounded,
@@ -4832,7 +4485,7 @@ class _PrivacyDialogState extends State<_PrivacyDialog> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Ahora no',
-                style: AppText.grotesk(size: 13, color: AppColors.white(0.6))),
+                style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -4865,7 +4518,7 @@ class _PrivacyDialogState extends State<_PrivacyDialog> {
                     style: AppText.grotesk(size: 13, weight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(subtitle,
-                    style: AppText.grotesk(size: 11, color: AppColors.white(0.45))),
+                    style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
               ],
             ),
           ),
@@ -4873,7 +4526,7 @@ class _PrivacyDialogState extends State<_PrivacyDialog> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: Colors.white,
+            activeThumbColor: AppColors.onAccent,
             activeTrackColor: AppColors.accent,
           ),
         ],
@@ -4883,7 +4536,7 @@ class _PrivacyDialogState extends State<_PrivacyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // El fondo/forma los pone el dialogTheme global (neobrutalista).
+    // El fondo/forma los pone el dialogTheme global.
     return AlertDialog(
       scrollable: true,
       title: Text('Privacidad',
@@ -4894,7 +4547,7 @@ class _PrivacyDialogState extends State<_PrivacyDialog> {
         children: [
           Text(
             'Cuando estés jugando en una cancha:',
-            style: AppText.grotesk(size: 12, color: AppColors.white(0.55)),
+            style: AppText.grotesk(size: 13, color: AppColors.white(0.65)),
           ),
           const SizedBox(height: 8),
           _switchRow(
@@ -4942,7 +4595,7 @@ class _PrivacyDialogState extends State<_PrivacyDialog> {
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
           child: Text('Cancelar',
-              style: AppText.grotesk(size: 13, color: AppColors.white(0.6))),
+              style: AppText.grotesk(size: 13, color: AppColors.white(0.65))),
         ),
         TextButton(
           onPressed: _saving ? null : _save,
@@ -4998,7 +4651,7 @@ class _LiveElapsedState extends State<_LiveElapsed> {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppText.grotesk(
-          size: 11, weight: FontWeight.w600, color: AppColors.open),
+          size: 13, weight: FontWeight.w600, color: AppColors.open),
     );
   }
 }

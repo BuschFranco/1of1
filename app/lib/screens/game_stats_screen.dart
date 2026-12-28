@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
+import '../data/stats_period.dart';
 import '../services/play_session_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_chip.dart';
+import '../widgets/form_style.dart';
+import '../widgets/pill_bar.dart';
 import '../widgets/pressable_widget.dart';
 
 /// Pantalla desarrollada de estadísticas de juego (las que el usuario carga en
-/// la encuesta post-partido). Se abre al tocar la card "Estadísticas de juego"
+/// la encuesta post-partido). Se abre al tocar "Estadísticas de juego"
 /// del perfil. Filtros de tiempo + gráficos de evolución para dar seguimiento y
 /// persuadir a cargar la puntuación de cada partido.
 enum _StatPeriod { week, month, season, total, custom }
@@ -18,7 +20,9 @@ const _c2 = Color(0xFFA855F7); // puntos de 2, violeta
 const _cTl = Color(0xFFEAB308); // puntos de 1, dorado
 
 class GameStatsScreen extends StatefulWidget {
-  const GameStatsScreen({super.key});
+  /// Período elegido en el perfil: la pantalla abre mostrando lo mismo.
+  final StatsPeriod initial;
+  const GameStatsScreen({super.key, required this.initial});
 
   @override
   State<GameStatsScreen> createState() => _GameStatsScreenState();
@@ -35,7 +39,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   ];
 
   late final PageController _pageCtrl;
-  int _page = 3; // arranca en "Total"
+  late int _page;
   DateTime? _customFrom;
   DateTime? _customTo;
 
@@ -44,6 +48,17 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   @override
   void initState() {
     super.initState();
+    final p = widget.initial;
+    if (p.isTotal) {
+      _page = _order.indexOf(_StatPeriod.total);
+    } else if (p.isCurrentMonth()) {
+      _page = _order.indexOf(_StatPeriod.month);
+    } else {
+      // Un mes anterior no tiene píldora propia: entra como rango.
+      _customFrom = p.month;
+      _customTo = p.end;
+      _page = _order.indexOf(_StatPeriod.custom);
+    }
     _pageCtrl = PageController(initialPage: _page);
   }
 
@@ -115,7 +130,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.dark(
             primary: AppColors.accent,
-            onPrimary: Colors.white,
+            onPrimary: AppColors.onAccent,
             surface: AppColors.bgElev,
             onSurface: AppColors.ink,
           ),
@@ -136,7 +151,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   }
 
   String get _customLabel {
-    if (_customFrom == null || _customTo == null) return 'Rango';
+    if (_customFrom == null || _customTo == null) return 'Elegir fechas';
     String d(DateTime x) => '${x.day}/${x.month}';
     // _customTo es exclusivo (+1 día); mostramos el último día real.
     final last = _customTo!.subtract(const Duration(days: 1));
@@ -156,22 +171,25 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
           children: [
             // Header con back.
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
               child: Row(
                 children: [
-                  _iconBtn(Icons.arrow_back, () => Navigator.pop(context)),
+                  _iconBtn(
+                      Icons.arrow_back, 'Volver', () => Navigator.pop(context)),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text('Estadísticas de juego',
-                        style: AppText.archivo(
-                            size: 20, weight: FontWeight.w900)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: displayTitle('Estadísticas de juego', size: 32),
+                    ),
                   ),
                 ],
               ),
             ),
             _filters(),
             const SizedBox(height: 8),
-            // Páginas swipeables: una por período, sincronizadas con los chips.
+            // Páginas swipeables: una por período, sincronizadas con las píldoras.
             Expanded(
               child: PageView.builder(
                 controller: _pageCtrl,
@@ -193,60 +211,52 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     final matches = _matches(ps, period);
     if (matches.isEmpty) return _empty(period);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
       children: [
         _summaryCard(matches),
-        const SizedBox(height: 16),
         _evolutionCard(matches),
-        const SizedBox(height: 16),
         _breakdownCard(matches),
-        const SizedBox(height: 16),
         _shotsCard(matches),
       ],
     );
   }
 
-  Widget _iconBtn(IconData icon, VoidCallback onTap) {
-    return PressableWidget(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: AppColors.bgElev,
-          borderRadius: BorderRadius.circular(AppShape.rBtn),
-          border: Border.all(color: AppColors.white(0.25), width: 1.5),
+  Widget _iconBtn(IconData icon, String label, VoidCallback onTap) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: PressableWidget(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.white(0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: AppColors.ink, size: 20),
         ),
-        child: Icon(icon, color: AppColors.ink, size: 18),
       ),
     );
   }
 
   Widget _filters() {
-    Widget chip(String label, _StatPeriod p) => AppChip(
-          label: label,
-          active: _period == p,
-          onTap: () => _select(p),
-        );
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
-      children: [
-        chip('Semana', _StatPeriod.week),
-        chip('Mes', _StatPeriod.month),
-        chip('Temporada', _StatPeriod.season),
-        chip('Total', _StatPeriod.total),
-        AppChip(
-          label: _customLabel,
-          active: _period == _StatPeriod.custom,
-          onTap: _pickCustomRange,
-        ),
-      ],
-    );
+    PillItem pill(String label, _StatPeriod p) =>
+        (label: label, active: _period == p, onTap: () => _select(p));
+    return PillBar(items: [
+      pill('Semana', _StatPeriod.week),
+      pill('Mes', _StatPeriod.month),
+      pill('Temporada', _StatPeriod.season),
+      pill('Total', _StatPeriod.total),
+      (
+        label: _customLabel,
+        active: _period == _StatPeriod.custom,
+        onTap: _pickCustomRange,
+      ),
+    ]);
   }
 
-  // ── Tarjetas resumen ───────────────────────────────────────────────────
+  // ── Resumen ───────────────────────────────────────────────────
 
   Widget _summaryCard(List<PlaySession> matches) {
     final total = matches.fold(0, (s, m) => s + (m.userPoints ?? 0));
@@ -282,76 +292,44 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     final perShot = madeShots > 0 ? total / madeShots : 0.0;
 
     final cells = <Widget>[
-      _statCell('Puntos totales', '$total', Icons.score,
-          const Color(0xFFFF6B1A)),
-      _statCell('Prom. por partido', avg.toStringAsFixed(1), Icons.trending_up,
-          const Color(0xFF22C55E)),
-      _statCell('Mejor partido', '$best', Icons.emoji_events,
-          const Color(0xFFEAB308)),
-      _statCell('Partidos', '$count', Icons.event_available,
-          const Color(0xFF64748B)),
+      _statCell('Puntos totales', '$total'),
+      _statCell('Prom. por partido', avg.toStringAsFixed(1)),
+      _statCell('Mejor partido', '$best'),
+      _statCell('Partidos', '$count'),
       if (winRate != null)
-        _statCell('Efectividad', '$winRate%', Icons.emoji_events_outlined,
-            const Color(0xFF22C55E)),
+        _statCell('Efectividad', '$winRate%'),
       if (perShot > 0)
-        _statCell('Puntos por tiro', perShot.toStringAsFixed(1),
-            Icons.my_location, const Color(0xFF14B8A6)),
+        _statCell('Puntos por tiro', perShot.toStringAsFixed(1)),
     ];
 
-    final rows = <Widget>[];
-    for (var i = 0; i < cells.length; i += 2) {
-      if (rows.isNotEmpty) {
-        rows.add(Container(height: 1, color: AppColors.white(0.06)));
-      }
-      if (i + 1 < cells.length) {
-        rows.add(IntrinsicHeight(
-          child: Row(children: [
+    return Column(
+      children: [
+        for (var i = 0; i < cells.length; i += 2) ...[
+          if (i > 0) hairline(opacity: 0.1),
+          Row(children: [
             Expanded(child: cells[i]),
-            Container(width: 1, color: AppColors.white(0.06)),
-            Expanded(child: cells[i + 1]),
+            const SizedBox(width: 16),
+            Expanded(
+                child: i + 1 < cells.length ? cells[i + 1] : const SizedBox()),
           ]),
-        ));
-      } else {
-        rows.add(Row(children: [
-          Expanded(child: cells[i]),
-          const Expanded(child: SizedBox()),
-        ]));
-      }
-    }
-
-    return _card(child: Column(children: rows));
+        ],
+      ],
+    );
   }
 
-  Widget _statCell(String label, String value, IconData icon, Color color) {
+  Widget _statCell(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 13, color: color),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(label.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.grotesk(
-                        size: 9.5,
-                        weight: FontWeight.w700,
-                        color: AppColors.white(0.45),
-                        letterSpacing: 0.1)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(value,
-              style: AppText.archivo(
-                  size: 20,
-                  weight: FontWeight.w900,
-                  height: 1.0,
-                  color: AppColors.ink)),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.grotesk(size: 14, color: AppColors.white(0.7))),
+          const SizedBox(height: 4),
+          Text(value, style: AppText.display(size: 30, height: 1.15)),
         ],
       ),
     );
@@ -378,10 +356,10 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     final topY = (maxY <= 0 ? 10 : maxY * 1.2).ceilToDouble();
 
     return _card(
-      header: 'EVOLUCIÓN DE TUS PUNTOS',
+      header: 'Evolución de tus puntos',
       subtitle: 'Puntos anotados en cada partido',
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 18, 14, 10),
+        padding: const EdgeInsets.fromLTRB(0, 18, 0, 0),
         child: SizedBox(
           height: 180,
           child: LineChart(
@@ -412,7 +390,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
                     getTitlesWidget: (v, meta) => Text(
                       v.toInt().toString(),
                       style: AppText.grotesk(
-                          size: 9, color: AppColors.white(0.35)),
+                          size: 13, color: AppColors.white(0.65)),
                     ),
                   ),
                 ),
@@ -475,18 +453,18 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
           const SizedBox(width: 5),
           Text('$label ${pct(v)}%',
               style: AppText.grotesk(
-                  size: 11,
+                  size: 13,
                   weight: FontWeight.w600,
-                  color: AppColors.white(0.6))),
+                  color: AppColors.white(0.65))),
         ],
       );
     }
 
     return _card(
-      header: 'DE DÓNDE VIENEN TUS PUNTOS',
+      header: 'De dónde vienen tus puntos',
       subtitle: 'Reparto de tu puntaje en el período',
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+        padding: const EdgeInsets.fromLTRB(0, 14, 0, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -503,9 +481,9 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
               spacing: 16,
               runSpacing: 6,
               children: [
-                legend(_c3, '3 pts', pts3),
-                legend(_c2, '2 pts', pts2),
-                legend(_cTl, '1 pt', ptsTl),
+                legend(_c3, 'De 3', pts3),
+                legend(_c2, 'De 2', pts2),
+                legend(_cTl, 'De 1', ptsTl),
               ],
             ),
           ],
@@ -570,9 +548,9 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
             const SizedBox(width: 5),
             Text(label,
                 style: AppText.grotesk(
-                    size: 11,
+                    size: 13,
                     weight: FontWeight.w600,
-                    color: AppColors.white(0.6))),
+                    color: AppColors.white(0.65))),
           ],
         );
 
@@ -580,12 +558,12 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     // una vez por sesión, así que no hay forma de repartirlo entre los partidos
     // de una sesión múltiple.
     return _card(
-      header: 'PUNTOS DE 3, DE 2 Y DE 1',
+      header: 'Puntos de 3, de 2 y de 1',
       subtitle: matches.length > 10
           ? 'Tus últimas 10 sesiones de juego'
           : 'Por sesión en el período',
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 16, 14, 12),
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 0),
         child: Column(
           children: [
             SizedBox(
@@ -616,7 +594,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
                         getTitlesWidget: (v, meta) => Text(
                           v.toInt().toString(),
                           style: AppText.grotesk(
-                              size: 9, color: AppColors.white(0.35)),
+                              size: 13, color: AppColors.white(0.65)),
                         ),
                       ),
                     ),
@@ -644,39 +622,22 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
 
   // ── Helpers de layout ──────────────────────────────────────────────────
 
-  /// Card con estilo del perfil. [header]/[subtitle] opcionales arriba.
-  Widget _card({Widget? child, String? header, String? subtitle}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppShape.rCard),
-      ),
-      clipBehavior: Clip.antiAlias,
+  /// Sección con título y bajada, separada de la anterior por aire.
+  Widget _card({required Widget child, required String header, String? subtitle}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (header != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(header,
-                      style: AppText.grotesk(
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: AppColors.white(0.5),
-                          letterSpacing: 0.1)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
-                    Text(subtitle,
-                        style: AppText.grotesk(
-                            size: 9, color: AppColors.white(0.3))),
-                  ],
-                ],
-              ),
-            ),
-          ?child,
+          Text(header,
+              style: AppText.archivo(size: 17, weight: FontWeight.w800)),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(subtitle,
+                style:
+                    AppText.grotesk(size: 14, color: AppColors.white(0.7))),
+          ],
+          child,
         ],
       ),
     );
@@ -690,7 +651,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.query_stats,
-                size: 46, color: AppColors.white(0.25)),
+                size: 46, color: AppColors.white(0.5)),
             const SizedBox(height: 16),
             Text('Todavía no hay datos',
                 textAlign: TextAlign.center,
@@ -702,7 +663,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
                   : 'No cargaste puntuaciones en este período. Probá con otro filtro o cargá la puntuación en tu próxima sesión.',
               textAlign: TextAlign.center,
               style: AppText.grotesk(
-                  size: 12.5, color: AppColors.white(0.5), height: 1.4),
+                  size: 15, color: AppColors.white(0.7), height: 1.4),
             ),
           ],
         ),
@@ -719,17 +680,14 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.date_range,
-                size: 46, color: AppColors.white(0.25)),
+                size: 46, color: AppColors.white(0.5)),
             const SizedBox(height: 16),
             Text('Elegí un rango de fechas',
                 textAlign: TextAlign.center,
                 style: AppText.archivo(size: 17, weight: FontWeight.w800)),
             const SizedBox(height: 14),
-            AppChip(
-              label: 'Elegir fechas',
-              active: true,
-              onTap: _pickCustomRange,
-            ),
+            Pill(
+                label: 'Elegir fechas', active: true, onTap: _pickCustomRange),
           ],
         ),
       ),
