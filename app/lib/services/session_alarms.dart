@@ -113,6 +113,8 @@ const String _kDwellSnoozeBase = 'play_dwell_snooze';
 
 // Constantes espejo de PlaySessionService (mantener en sync).
 const double _kRadiusMeters = 110;
+// Lecturas más imprecisas que esto se ignoran (igual que en `_evaluate`).
+const double _kMaxAccuracy = _kRadiusMeters * 1.5;
 const int _kMinMatchSeconds = 13 * 60;
 const int _kBatteryEndPercent = 5;
 const Duration _kBatteryWatchEvery = Duration(minutes: 15);
@@ -489,6 +491,46 @@ Future<bool> pendingDwellIsLive(SharedPreferences prefs, String uk) async {
   await cancelStartAlarm();
   await clearDwellNotifs(prefs, foreign ? (t['userKey'] ?? '') as String : uk);
   return false;
+}
+
+/// Cancela la permanencia en curso si es de una cancha distinta de [courtId] y
+/// el punto ([lat], [lng]) está fuera de su radio. Devuelve si la canceló.
+///
+/// [reach] es cuánto te podés alejar de ese punto: 0 con un fix de GPS; el radio
+/// de la cancha nueva cuando solo se sabe que entraste a ella. Con dos canchas
+/// vecinas que se solapan no cancela: podés seguir estando en la primera.
+Future<bool> _dropDwellIfAway(SharedPreferences prefs, String uk,
+    String courtId, double? lat, double? lng, {double reach = 0}) async {
+  if (lat == null || lng == null) return false;
+  final t = await readPendingStartTarget();
+  if (t == null || !dwellIsElsewhere(t, courtId, lat, lng, reach: reach)) {
+    return false;
+  }
+  await cancelStartAlarm();
+  await clearDwellNotifs(prefs, uk);
+  return true;
+}
+
+/// La decisión de [_dropDwellIfAway], sin efectos.
+@visibleForTesting
+bool dwellIsElsewhere(
+    Map<String, dynamic> target, String courtId, double lat, double lng,
+    {double reach = 0}) {
+  if ((target['courtId'] ?? '') == courtId) return false;
+  final tlat = (target['lat'] as num?)?.toDouble();
+  final tlng = (target['lng'] as num?)?.toDouble();
+  if (tlat == null || tlng == null) return false;
+  return Geolocator.distanceBetween(lat, lng, tlat, tlng) >
+      _kRadiusMeters + reach;
+}
+
+/// ¿Seguís en la cancha [courtId]? false si no hay fix o no está en el caché.
+/// Lo usa `_restore()` para retomar una sesión cuyo proceso murió.
+Future<bool> stillAtCourt(String courtId) async {
+  final prefs = await SharedPreferences.getInstance();
+  final c = await _courtFromCache(prefs, courtId);
+  if (c == null) return false;
+  return !await _leftArea(c.$2, c.$3, defaultWhenNoFix: true);
 }
 
 /// Borra el `endsAtMillis` de la sesión activa persistida (la gracia de salida
@@ -1275,7 +1317,16 @@ Future<bool> _radarTick() async {
     if (startMillis == null || court == null) return true;
     final d = Geolocator.distanceBetween(
         pos.$1, pos.$2, court.$2, court.$3);
-    if (d <= _kRadiusMeters) return true; // seguís adentro: todo normal
+    if (d <= _kRadiusMeters) {
+      // Seguís adentro. Con el proceso muerto nadie más deja el latido, y sin
+      // él la sesión se guardaría recortada al reabrir. Las que arrancó la
+      // alarma no lo llevan a propósito (ver alarmStartCallback).
+      if (a['lastSeenMillis'] != null) {
+        a['lastSeenMillis'] = DateTime.now().millisecondsSinceEpoch;
+        await prefs.setString(activeKey, jsonEncode(a));
+      }
+      return true;
+    }
 
     // Estás afuera sin gracia en curso: la arrancamos igual que _beginExitGrace
     // (persistir endsAtMillis + alarma de cierre + notificación de cierre).
@@ -1299,8 +1350,12 @@ Future<bool> _radarTick() async {
   // Si la que hay quedó huérfana (alarma que nunca disparó, o de otra cuenta),
   // `pendingDwellIsLive` la limpia y seguimos de largo a sembrar de nuevo. Sin
   // eso, un solo objetivo vencido dejaba el radar inútil para siempre.
-  if (await pendingDwellIsLive(prefs, uk)) return true; // dwell ya sembrado
   final near = await _nearestCourtInRadius(prefs, pos.$1, pos.$2);
+  if (await pendingDwellIsLive(prefs, uk) &&
+      (near == null ||
+          !await _dropDwellIfAway(prefs, uk, near.$1, pos.$1, pos.$2))) {
+    return true; // dwell ya sembrado
+  }
   if (near == null) return true;
 
   // "No juego" vigente en esta cancha: no sembramos (arranque manual desde la
@@ -1365,9 +1420,14 @@ Future<bool> seedDwellForCourt(String courtId) async {
   // Permanencia ya sembrada (por el radar o por una geofence anterior). Si
   // quedó huérfana se limpia acá adentro y seguimos: mismo criterio que el
   // radar, para que un objetivo vencido no bloquee la siembra para siempre.
-  if (await pendingDwellIsLive(prefs, uk)) return false;
-
   final court = await _courtFromCache(prefs, courtId);
+  // Si la permanencia es de OTRA cancha y entraste a esta, ya no estás allá: se
+  // reemplaza. Bloquear acá perdía la llegada (el ENTER no se repite).
+  if (await pendingDwellIsLive(prefs, uk) &&
+      !await _dropDwellIfAway(prefs, uk, courtId, court?.$2, court?.$3,
+          reach: _kRadiusMeters)) {
+    return false;
+  }
   if (court == null) return false; // catálogo no cacheado todavía
   // Cerrada por horario: no se arranca la detección (la geofence igual avisó
   // la llegada; sin dwell no pasa nada más).
@@ -1426,6 +1486,7 @@ Future<(double, double)?> _currentLatLng() async {
     final pos = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
     ).timeout(const Duration(seconds: 8));
+    if (pos.accuracy > _kMaxAccuracy) return null;
     return (pos.latitude, pos.longitude);
   } catch (_) {
     return null;
@@ -1576,6 +1637,15 @@ Future<void> _closeActiveToPending(
                   'para registrar el resultado.'
               : 'Abrí 1of1 para registrar el resultado.'),
     );
+  } else {
+    // Mismo aviso que con la app abierta (SyncCoordinator.onMatchDiscarded):
+    // antes desaparecía en silencio.
+    final mins = seconds ~/ 60;
+    await NotificationsService.instance.show(
+      'Sesión no registrada',
+      'Duró solo ${mins > 0 ? '$mins min' : '$seconds s'}, muy poco para '
+          'contar como sesión. No suma puntos ni queda en el historial.',
+    );
   }
   await NotificationsService.instance.cancelSession();
   await _setNotionPresence(prefs, playing: false, courtId: '', sinceIso: '');
@@ -1617,7 +1687,9 @@ Future<bool> _leftArea(double lat, double lng,
     ).timeout(const Duration(seconds: 12));
     final d =
         Geolocator.distanceBetween(pos.latitude, pos.longitude, lat, lng);
-    return d > _kRadiusMeters;
+    if (d <= _kRadiusMeters) return false;
+    // "Afuera" con una lectura imprecisa no prueba nada: vale como sin fix.
+    return pos.accuracy > _kMaxAccuracy ? defaultWhenNoFix : true;
   } catch (_) {
     return defaultWhenNoFix;
   }

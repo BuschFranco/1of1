@@ -366,9 +366,12 @@ hecho mientras tanto:
 
 En sentido inverso, con la app viva el partido persiste un **latido**
 (`_persistActive`) en cada evaluación y cada 30 s del ticker. Al reabrir, si
-el latido quedó más viejo que `resumeGapMax` (3 min), `_restore()` asume que
-el proceso estuvo muerto y **cierra el partido con el tiempo del último
-latido** (no infla la duración con el tiempo que el celu pasó en el bolsillo).
+el latido quedó más viejo que `resumeGapMax` (3 min), el proceso estuvo muerto y
+`_restore()` le pregunta al GPS: **si seguís en la cancha** (y el hueco no pasa
+de `resumeAtCourtMax`, 45 min) la sesión se retoma entera; si no, se cierra con
+el tiempo del último latido. Con el proceso muerto, el latido lo deja el radar
+en cada tick que te encuentra adentro. Una sesión que se descarta por corta
+**siempre avisa**, la cierre quien la cierre.
 
 ### Claves persistidas relevantes
 
@@ -843,6 +846,37 @@ background". `NO DISPARÓ` = el SO la descartó o mató la app (§8.2).
 `tools:node="remove"` por
 `<uses-permission android:name="android.permission.USE_EXACT_ALARM"/>`. Sirve
 para comparar en un build propio; **no subirlo a Play**.
+
+### 8.7 El caso Elcano Park (30-dic-2026): tres fallas en un día
+
+Reconstruido con `dumpsys usagestats`, `batterystats --history` y `alarm`.
+
+**1. Se vigilaba una cancha archivada y no la nueva.** `_syncGeofences` decidía
+si re-registrar comparando la CANTIDAD de canchas. Se archivó "tests" y se aprobó
+"Elcano Park" con segundos de diferencia: 13 antes, 13 después. Geofences y
+`courts_geo_cache` quedaron con el catálogo viejo. Ahora se compara el contenido
+(`courtsGeoJson`), y el catálogo se refresca también al volver a la app.
+
+**2. El foreground service (§5.2) no arrancaba nunca.** geolocator guarda un solo
+stream por isolate: `getPositionStream` con uno ya abierto devuelve ESE e ignora
+los settings. El mapa abría el suyo primero, sin servicio. Al minimizar se
+cortaba el GPS en el mismo segundo y el sistema mataba el proceso. Ahora los dos
+pasan por `services/position_hub.dart`, que cierra el del mapa y abre el de la
+sesión. **Nadie más debe llamar a `Geolocator.getPositionStream`.**
+Cómo verificarlo con una sesión en curso y la app minimizada:
+`adb shell dumpsys activity services com.buschfranco.oneofone` tiene que mostrar
+`GeolocatorLocationService` con `isForeground=true`.
+
+**3. La sesión se descartaba en silencio** al reabrir con el proceso muerto
+(`_restore`) y al cerrarla el background (`_closeActiveToPending`). Ver §6.
+
+De paso: una permanencia de OTRA cancha ya no bloquea la llegada a una nueva
+(`dwellIsElsewhere`). No fue la causa ese día (la de "tests" se resolvió a los
+6 min justos), pero podía tapar un ENTER hasta 12 min.
+
+**No tuvo que ver `USE_EXACT_ALARM` (§8.6):** todas las one-shot de ese día
+dispararon con menos de 2 s de demora. Con la app exenta de batería, Android
+deja programar exactas aunque falte el permiso.
 
 ## 9. Cómo verificar que el background funciona (en la calle)
 

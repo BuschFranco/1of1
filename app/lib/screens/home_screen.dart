@@ -19,6 +19,7 @@ import '../services/location_service.dart';
 import '../services/route_service.dart';
 import '../services/notifications_service.dart';
 import '../services/play_session_service.dart';
+import '../services/position_hub.dart';
 import '../services/court_owner_cache.dart';
 import '../services/session.dart';
 import 'ranking_screen.dart';
@@ -497,8 +498,10 @@ class _HomeScreenState extends State<HomeScreen>
         return;
       }
       _posStream =
-          Geolocator.getPositionStream(
-            locationSettings: const LocationSettings(
+          // Por el hub y no directo al plugin: si no, este stream le ganaba de
+          // mano al de la sesión y el foreground service no arrancaba.
+          PositionHub.instance.stream(
+            const LocationSettings(
               accuracy: LocationAccuracy.high,
               distanceFilter: 5,
             ),

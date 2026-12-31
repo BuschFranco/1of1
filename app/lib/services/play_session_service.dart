@@ -18,6 +18,7 @@ import 'cache/api_cache.dart';
 import 'court_owner_cache.dart';
 import '../theme/app_theme.dart';
 import 'health_service.dart';
+import 'position_hub.dart';
 import 'session_alarms.dart';
 
 /// Detecta automáticamente cuándo el usuario está "jugando" en una cancha:
@@ -46,6 +47,10 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
   // que el proceso estuvo caído (apagado / kill) y guardamos el partido con el
   // tiempo jugado hasta ese latido, en vez de resumirlo con tiempo inflado.
   static const Duration resumeGapMax = Duration(minutes: 3);
+  // ...salvo que al reabrir SIGAS en la cancha: hasta este hueco se retoma la
+  // sesión entera. Cubre cerrar la app (o que la mate el sistema) mientras
+  // jugás. Más largo que esto ya no se puede asumir que no te fuiste y volviste.
+  static const Duration resumeAtCourtMax = Duration(minutes: 45);
   // Período de gracia de salida: con una sesión activa, el partido NO se corta
   // apenas el GPS te ubica fuera del radio. Recién se cierra si seguís fuera de
   // forma continua durante este tiempo (tolera saltos de señal y pausas cortas).
@@ -1857,7 +1862,11 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
         pauseLocationUpdatesAutomatically: false,
       );
     }
-    _posSub = Geolocator.getPositionStream(locationSettings: settings)
+    if (_posSub != null) return; // otra llamada ganó durante el await
+    // `background: true` hace que el hub cierre el stream del mapa y abra este,
+    // con el foreground service (ver position_hub.dart).
+    _posSub = PositionHub.instance
+        .stream(settings, background: true)
         .listen((pos) {
       // En modo prueba manda el mock: si dejáramos pasar el GPS real (lejos de
       // la cancha simulada), dispararía la gracia de salida a cada rato,
@@ -3110,8 +3119,19 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
             ? DateTime.fromMillisecondsSinceEpoch(askedMillis)
             : null;
         final now = DateTime.now();
+        // Proceso caído a mitad de sesión: antes se cerraba siempre, aunque
+        // siguieras jugando. Ahora se pregunta al GPS. Con una pregunta de
+        // sesión larga pendiente o una salida ya vencida mandan esas reglas.
+        final gap = hasHeartbeat && now.difference(lastSeen) > resumeGapMax;
+        final stillThere = gap &&
+            askedAt == null &&
+            (endsAt == null || now.isBefore(endsAt)) &&
+            now.difference(lastSeen) <= resumeAtCourtMax &&
+            await stillAtCourt(courtId ?? '');
 
-        if (now.difference(start) > const Duration(hours: 6)) {
+        if (isPlaying) {
+          // Mientras esperábamos el GPS, un ping del background ya la adoptó.
+        } else if (now.difference(start) > const Duration(hours: 6)) {
           // Demasiado vieja (la app estuvo cerrada mucho tiempo): antes se
           // descartaba y se perdía todo lo jugado. Ahora se GUARDA hasta lo
           // último que sabemos: el último latido, la pregunta de sesión larga
@@ -3154,6 +3174,8 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
               endedAtMillis: endsAt.millisecondsSinceEpoch,
             );
             await _persistPending();
+          } else {
+            onMatchDiscarded?.call(courtName ?? '', seconds);
           }
           await _clearActive();
           unawaited(cancelStartAlarm());
@@ -3198,11 +3220,11 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
           _confirmAskedAt = askedAt;
           _pausedAt = askedAt;
           _confirmedOnce = j['confirmedOnce'] == true;
-        } else if (hasHeartbeat && now.difference(lastSeen) > resumeGapMax) {
-          // El proceso estuvo caído (apagado / kill) mientras jugabas: el
-          // partido se jugó hasta [lastSeen]. Lo GUARDAMOS con ese tiempo (no
-          // resumimos con tiempo inflado). Si fue muy corto (< minMatch) se
-          // descarta según la regla habitual.
+        } else if (gap && !stillThere) {
+          // El proceso estuvo caído (apagado / kill) y ya no estás en la
+          // cancha: el partido se jugó hasta [lastSeen]. Lo GUARDAMOS con ese
+          // tiempo (no resumimos con tiempo inflado). Si fue muy corto
+          // (< minMatch) se descarta, pero AVISANDO.
           final seconds = lastSeen.difference(start).inSeconds;
           if (seconds >= minMatch.inSeconds) {
             _pendingSession = PlaySession(
@@ -3212,6 +3234,8 @@ class PlaySessionService extends ChangeNotifier with WidgetsBindingObserver {
               endedAtMillis: lastSeen.millisecondsSinceEpoch,
             );
             await _persistPending();
+          } else {
+            onMatchDiscarded?.call(courtName ?? '', seconds);
           }
           await _clearActive();
           unawaited(cancelStartAlarm());

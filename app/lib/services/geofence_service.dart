@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui';
@@ -12,6 +13,26 @@ const double kCourtGeofenceRadius = 110;
 
 /// Tope de geofences a registrar. Android permite 100 por app; dejamos margen.
 const int _kMaxGeofences = 95;
+
+/// Las canchas como las leen los isolates de background ([kCourtsGeoCacheKey]).
+///
+/// Es también la FIRMA que decide si hay que volver a registrar las geofences.
+/// Antes se comparaba solo la CANTIDAD: al sacar una cancha y sumar otra el
+/// número no cambiaba, y el celu seguía vigilando la vieja y no la nueva.
+String courtsGeoJson(List<Court> courts) => jsonEncode([
+      for (final c in courts)
+        if (!(c.lat == 0 && c.lng == 0))
+          {
+            'id': c.id,
+            'name': c.name,
+            'lat': c.lat,
+            'lng': c.lng,
+            // Horario en minutos (null = sin horario): el isolate no
+            // arranca la detección en una cancha cerrada.
+            'open': c.openMinutes,
+            'close': c.closeMinutes,
+          },
+    ]);
 
 /// Distancia al cuadrado entre [origin] y la cancha. Alcanza para ORDENAR por
 /// cercanía: no hace falta la haversine ni la raíz, que costarían CPU sin

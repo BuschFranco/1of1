@@ -6,7 +6,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:native_geofence/native_geofence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements.dart';
-import '../data/courts.dart';
 import 'analytics_service.dart';
 import 'api/api_client.dart';
 import 'cache/api_cache.dart';
@@ -64,9 +63,13 @@ class SyncCoordinator with WidgetsBindingObserver {
   // Si ya apagamos el background por falta de sesión (mismo motivo de
   // idempotencia que _trackingStarted).
   bool _alarmsCleared = false;
-  // Cantidad de canchas con la que se registraron geofences por última vez
-  // (para no re-registrar en cada notify del catálogo).
-  int _geofencedCount = -1;
+  // Canchas con las que se registraron geofences por última vez (ver
+  // `courtsGeoJson`), para no re-registrar en cada notify del catálogo.
+  // null = hay que registrar; '' = quitadas.
+  String? _geofencedSig;
+  // Un registro a la vez: dos intercalados mezclaban las canchas de ambos.
+  bool _geofencing = false;
+  bool _geofenceAgain = false; // pidieron otro sync mientras corría uno
   // Si el radar periódico de background está programado (evita re-programarlo
   // en cada sync, lo que reiniciaría su fase).
   bool _radarOn = false;
@@ -286,7 +289,12 @@ class SyncCoordinator with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && _session.offline) {
       unawaited(_session.reconnect());
     }
-    // El proceso puede seguir vivo días: sin esto, no se enteraría del cambio.
+    // El proceso puede seguir vivo días: sin esto, no se enteraría de canchas
+    // nuevas o sacadas (no pide nada si la copia tiene menos de 6 h).
+    if (state == AppLifecycleState.resumed && _session.profile != null) {
+      unawaited(_courts.load());
+    }
+    // Ídem para la prueba cerrada.
     final last = _testerCheckedAt;
     if (state == AppLifecycleState.resumed &&
         _session.profile != null &&
@@ -419,7 +427,7 @@ class SyncCoordinator with WidgetsBindingObserver {
   /// haya canchas cargadas Y el permiso de ubicación sea "Siempre" — sin ese
   /// permiso Android no entrega geofences ni GPS en background: registrarlas
   /// solo daría una falsa sensación de que funciona. Evita re-registrar si la
-  /// cantidad de canchas no cambió.
+  /// las canchas no cambiaron.
   /// Programa o cancela el aviso de "hace días que no jugás".
   ///
   /// Aparte de `_syncGeofences` a propósito: aquel exige permiso de ubicación
@@ -467,6 +475,10 @@ class SyncCoordinator with WidgetsBindingObserver {
   }
 
   Future<void> _syncGeofences() async {
+    if (_geofencing) {
+      _geofenceAgain = true;
+      return;
+    }
     final loggedIn = _session.profile != null;
     final courts = _courts.courts;
     var always = false;
@@ -480,8 +492,8 @@ class SyncCoordinator with WidgetsBindingObserver {
     // `_oneShotAt` programaba alarmas exactas que el SO descarta en silencio.
     unawaited(checkPermissions());
     if (!loggedIn || !_play.backgroundEnabled || courts.isEmpty || !always) {
-      if (_geofencedCount != 0) {
-        _geofencedCount = 0;
+      if (_geofencedSig != '') {
+        _geofencedSig = '';
         GeofenceService.instance.clear();
       }
       if (_radarOn) {
@@ -506,18 +518,36 @@ class SyncCoordinator with WidgetsBindingObserver {
       _watchdogOn = true;
       unawaited(scheduleWatchdog().onError((_, _) => _watchdogOn = false));
     }
-    if (_geofencedCount == courts.length) return; // sin cambios relevantes
+    final sig = courtsGeoJson(courts);
+    // El `_geofencing` se repite: arriba hubo un await en el medio.
+    if (_geofencing) {
+      _geofenceAgain = true;
+      return;
+    }
+    if (_geofencedSig == sig) return; // sin cambios relevantes
     // Cache global de canchas para que el radar (isolate sin memoria
     // compartida) pueda medir cercanía.
-    unawaited(_writeCourtsGeoCache(courts));
+    unawaited(_writeCourtsGeoCache(sig));
     // El contador se marca DESPUÉS de que el registro haya terminado bien —
     // mismo criterio que `_radarOn` acá arriba. Marcarlo antes (como estaba)
     // daba las geofences por puestas aunque el registro fallara, y como
     // `syncCourts` se tragaba toda excepción, el equipo se quedaba sin
     // detección instantánea para toda la vida del proceso, sin ninguna señal.
-    final ok = await GeofenceService.instance
-        .syncCourts(courts, origin: await _lastKnownLatLng());
-    _geofencedCount = ok ? courts.length : 0;
+    _geofencing = true;
+    var ok = false;
+    try {
+      ok = await GeofenceService.instance
+          .syncCourts(courts, origin: await _lastKnownLatLng());
+    } finally {
+      _geofencing = false;
+      _geofencedSig = ok ? sig : null;
+    }
+    // Mientras se registraba pudo cambiar el catálogo, apagarse la detección o
+    // cerrarse la sesión.
+    if (_geofenceAgain) {
+      _geofenceAgain = false;
+      unawaited(_syncGeofences());
+    }
   }
 
   /// Última posición conocida, para priorizar qué canchas vigilar cuando hay
@@ -531,26 +561,10 @@ class SyncCoordinator with WidgetsBindingObserver {
     return null;
   }
 
-  Future<void> _writeCourtsGeoCache(List<Court> courts) async {
+  Future<void> _writeCourtsGeoCache(String json) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        kCourtsGeoCacheKey,
-        jsonEncode([
-          for (final c in courts)
-            if (!(c.lat == 0 && c.lng == 0))
-              {
-                'id': c.id,
-                'name': c.name,
-                'lat': c.lat,
-                'lng': c.lng,
-                // Horario en minutos (null = sin horario): el isolate no
-                // arranca la detección en una cancha cerrada.
-                'open': c.openMinutes,
-                'close': c.closeMinutes,
-              },
-        ]),
-      );
+      await prefs.setString(kCourtsGeoCacheKey, json);
     } catch (_) {}
   }
 
@@ -586,7 +600,7 @@ class SyncCoordinator with WidgetsBindingObserver {
       // menos de 6 h).
       if (!_alarmsCleared) {
         _alarmsCleared = true;
-        _geofencedCount = -1;
+        _geofencedSig = null;
         _radarOn = false;
         _watchdogOn = false;
         _nudgeOn = false;
